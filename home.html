@@ -11,10 +11,10 @@ html, body { min-width: 0; height: 100%; } body { font-size: 15px; background: v
 main { display: block; max-width: 880px; margin: 0 auto; padding: calc(var(--st, 0px) + 16px) calc(var(--sr, 0px) + 16px) calc(var(--sb, 0px) + 24px) calc(var(--sl, 0px) + 16px); }
 h1 { font-size: 24px; margin: 0; } .top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; } .top .off { margin-left: auto; font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.4; } .off.ok { color: var(--ok); font-weight: 700; }
 .card { margin-bottom: 14px; padding: 16px; } .card h2 { font-size: 16px; }
-button { min-height: 46px; font-size: 15px; border-radius: 10px; padding: 6px 14px; } button.primary { font-size: 17px; }
+button { min-height: 50px; font-size: 16px; border-radius: 10px; padding: 6px 14px; } button.primary { font-size: 19px; font-weight: 800; min-height: 58px; border-radius: 14px; }
 .go { width: 100%; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .f { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px 10px; align-items: center; margin-bottom: 16px; } .f > span { color: var(--muted); font-size: 14px; }
-.seg { display: flex; border-radius: 10px; } .seg button { flex: 1; min-height: 42px; padding: 4px 6px; font-size: 14.5px; white-space: nowrap; } .seg button.on { background: var(--accent); color: #fff; } .seg button:disabled { opacity: .35; }
+.seg { display: flex; border-radius: 10px; } .seg button { flex: 1; min-height: 46px; padding: 4px 6px; font-size: 14.5px; white-space: nowrap; } .seg button.on { background: var(--accent); color: #fff; } .seg button:disabled { opacity: .35; }
 .f input { font-size: 16px; min-height: 42px; border-radius: 10px; padding: 4px 12px; width: 100%; }
 .rule { grid-column: 1 / -1; font-size: 13px; line-height: 1.6; color: var(--muted); margin-top: -4px; } .warnline { color: #9a4b00; font-weight: 600; font-size: 13.5px; margin: 0 0 10px; }
 .note { font-size: 13.5px; line-height: 1.6; color: var(--muted); }
@@ -24,7 +24,7 @@ button { min-height: 46px; font-size: 15px; border-radius: 10px; padding: 6px 14
 @media (min-width: 700px) { .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; } }
 </style>
 </head>
-<body>
+<body data-tab="home">
 <main>
   <div class="top"><h1>🀄 마작 AI</h1><div class="off" id="off"></div></div>
   <div class="card inst" id="inst" style="display:none"></div>
@@ -43,7 +43,6 @@ button { min-height: 46px; font-size: 15px; border-radius: 10px; padding: 6px 14
       <button class="primary go" id="start">대국 시작</button>
     </div>
   </div><div>
-    <div class="card two"><button data-go="/records">📜 패보</button><button data-go="/ranking">🏆 랭킹</button></div>
     <div class="card"><h2>상대</h2><div class="chs" id="chars"></div>
       <div class="note" id="charnote"></div></div>
     <div class="card note">인터넷 없이 이 휴대폰 안에서만 돌아갑니다. 패보와 랭킹도 이 휴대폰에만 저장됩니다.</div>

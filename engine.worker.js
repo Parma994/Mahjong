@@ -30,7 +30,7 @@ function save() {
   syncing = syncing.then(async () => { if (flushPy()) await syncfs(false); }).catch((e) => postMessage({ warn: "저장하지 못했습니다: " + ((e && e.message) || e) }));
   return syncing;
 }
-const saveSoon = () => { clearTimeout(timer); timer = setTimeout(save, 1200); };
+const saveSoon = () => { clearTimeout(timer); timer = setTimeout(save, 400); };
 
 onmessage = async ({ data }) => {
   try { await ready; } catch (e) { if (data.id) postMessage({ id: data.id, status: 503, headers: {}, body: '{"detail":"엔진을 켜지 못했습니다"}' }); return; }

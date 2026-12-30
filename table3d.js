@@ -4,7 +4,7 @@
    - 캔버스 한 장에 모두 그리므로 브라우저가 합성할 레이어가 늘지 않고, 화면이 바뀔 때만 다시 그린다.
    - 좌표: 탁 판(.plane) 기준 px. x 오른쪽, y 내 쪽(아래), z 위. 카메라는 .plane 의 CSS 기울기와 똑같이 맞춘다. */
 const T3D = (() => {
-  const B = 800, TILT = 36 * Math.PI / 180, PERSP = 1500;             // CSS 의 --tilt / perspective 와 같아야 한다
+  const B = 800, TILT = 42 * Math.PI / 180, PERSP = 1500;             // CSS 의 --tilt / perspective 와 같아야 한다
   const VX = -70, VY = -110, VW = B + 140, VH = B + 190;               // 캔버스가 덮는 범위 (탁 px)
   const TW = 27, TH = 36.7, TD = 17, TR = 3.1;                         // 기준 패 크기 (작은 패는 비율대로 줄인다)
   const sin = Math.sin(TILT), cos = Math.cos(TILT);
@@ -543,6 +543,6 @@ const T3D = (() => {
     });
   }
 
-  return { available, attach, detach, fly, rollDice, setDice, project, TILT_DEG: 36, STAND: TH, debugDraw: function () { const t = performance.now(); recollect = true; if (arguments.length === 0) lastStatic = ""; frameDraw(t); const j = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return [j - t, performance.now() - j]; },
+  return { available, attach, detach, fly, rollDice, setDice, project, TILT_DEG: 42, STAND: TH, debugDraw: function () { const t = performance.now(); recollect = true; if (arguments.length === 0) lastStatic = ""; frameDraw(t); const j = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return [j - t, performance.now() - j]; },
     stats: () => ({ soft, quality, painted: +painted.toFixed(3), count: base.length / INST, flights: flights.length }), redraw: () => { recollect = true; kick(); } };
 })();

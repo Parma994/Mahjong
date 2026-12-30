@@ -205,8 +205,11 @@ main { padding: 10px calc(var(--sr, 0px) + 10px) calc(var(--sb, 0px) + 20px) cal
 main { display: block; } .helpq { min-height: 0; }
 body.detail #listCard, body:not(.detail) #center, body:not(.detail) .col-right, body:not(.detail) #back { display: none; }
 .list { max-height: none; overflow: visible; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; } main > .card:first-child { position: static; } .rec .del { font-size: 17px; min-height: 34px; padding: 2px 10px; }
+.rec { padding: 11px 12px; border-radius: 13px; } .rec .d { font-size: 15px; gap: 8px; } .rec .m { font-size: 13px; } .rkb { font-size: 13px; padding: 2px 9px; border-radius: 9px; background: #e4e1d8; } .rkb.r1 { background: #f0bf45; } .rkb.r2 { background: #b9c9d8; } .rkb.r3 { background: #d6a678; }
+.fin { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-top: 7px; font-size: 13.5px; font-variant-numeric: tabular-nums; } .fin > div { display: flex; gap: 5px; align-items: baseline; min-width: 0; } .fin b { color: var(--muted); } .fin .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; } .fin .me .nm { font-weight: 800; } .fin .pt { display: none; } .fin .me .pt { display: inline; font-weight: 700; } .fin .p { color: #1f7a3a; } .fin .n { color: #c0392b; }
+.ctrl button { min-height: 46px; min-width: 44px; font-size: 16px; } .ctrl .pos { font-size: 12.5px; min-width: 0 !important; } .io button { min-height: 48px; }
 .io { display: flex; gap: 8px; margin-bottom: 10px; } .io button { flex: 1; font-size: 13.5px; }
-.ctrl button { min-width: 40px; padding: 4px 8px; } .ctrl input[type=range] { min-width: 90px; height: 34px; } .ctrl .pos { min-width: 56px; } .ctrl .aijump, .coachcard { display: none; }
+.ctrl button { padding: 4px 8px; } .ctrl input[type=range] { min-width: 90px; height: 34px; } .ctrl .pos { min-width: 56px; } .ctrl .aijump, .coachcard { display: none; }
 .card { padding: 10px; } .rtitle .viewbar { margin-left: 0; } .rtitle button { font-size: 12.5px; }
 .board-wrap { overflow: visible; } .board { transform-origin: 50% 0; }
 .col-right { position: static; height: auto; margin-top: 10px; } .rpane { overflow: visible; } .rpane[data-tab="log"] { overflow: visible; } .rpane[data-tab="log"] > .card { height: 340px; } .events { -webkit-overflow-scrolling: touch; }
@@ -214,11 +217,10 @@ body.detail #listCard, body:not(.detail) #center, body:not(.detail) .col-right, 
 @media (orientation: landscape) and (min-width: 640px) { body.detail main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(270px, 1fr); gap: 10px; align-items: start; } .col-right { margin-top: 0; } }
 </style>
 </head>
-<body>
+<body data-tab="records">
 <header>
   <button id="back">← 목록</button><h1>📜 패보</h1><div class="spacer"></div>
   <span id="tileCtl" style="display:none"></span><input type="checkbox" id="onlyMine" hidden><input type="checkbox" id="onlyAI" hidden><select id="coachModel" hidden></select>
-  <button data-nav="/home">홈</button><button data-nav="/table" id="navTable" style="display:none">대국</button><button data-nav="/ranking">🏆 랭킹</button>
 </header>
 <main>
   <div class="card" id="listCard"><h2>저장된 패보</h2>
@@ -296,9 +298,15 @@ async function loadList() {
       x.onclick = (ev) => { ev.stopPropagation(); trash([r.id]); }; dd.append(x);
     }
     e.append(dd);
+    const mine = r.seats.findIndex((s) => s.kind !== "ai"), my = r.final && r.final.find((f) => (f.player ?? r.seats.findIndex((s) => s.name === f.name)) === mine);
+    if (my) dd.prepend(h("span", "rkb r" + my.rank, my.rank + "위"));
     const who = r.seats.map((s) => s.name + (s.kind === "ai" && s.model !== s.name ? `·${s.model || "AI"}` : "")).join(", ");
-    e.append(h("div", "m", `${r.rules === "mleague" ? "M리그 · " : ""}${r.mode}인 ${r.length === "tonpuu" ? "동풍" : "반장"} · ${r.kyokus}국${r.play_seconds ? ` · ⏱ ${playTimeText(r.play_seconds)}` : ""} · ${who}`));
-    if (r.final) e.append(h("div", "m", r.final.map((f) => `${f.rank}위 ${f.name} ${f.score}` + (f.pt != null ? ` (${f.pt >= 0 ? "+" : ""}${f.pt.toFixed(1)})` : "")).join(" / ")));
+    e.append(h("div", "m", `${r.rules === "mleague" ? "M리그 · " : ""}${r.mode}인 ${r.length === "tonpuu" ? "동풍" : "반장"} · ${r.kyokus}국${r.play_seconds ? ` · ⏱ ${playTimeText(r.play_seconds)}` : ""}` + (r.final ? "" : ` · ${who}`)));
+    if (r.final) {
+      const g = h("div", "fin");
+      r.final.forEach((f) => { const q = h("div", f === my ? "me" : ""); q.append(h("b", null, f.rank), h("span", "nm", f.name), h("span", "sc", f.score.toLocaleString())); if (f.pt != null) q.append(h("span", "pt " + (f.pt >= 0 ? "p" : "n"), (f.pt >= 0 ? "+" : "") + f.pt.toFixed(1))); g.append(q); });
+      e.append(g);
+    }
     else e.append(r.live ? h("span", "live", `진행 중 (${r.last || ""})`) : h("span", "dead", `중단됨 (${r.last || ""})`));
     e.onclick = () => openRecord(r.id, 0, -1);
     box.append(e);
@@ -1487,7 +1495,7 @@ mountTileControls($("#tileCtl"), () => rec && render());
 renderTabs();
 document.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = () => MJ.go(b.dataset.nav)));
 $("#back").onclick = () => { rec = null; showList(); loadList(); };
-api("/api/game").then((g) => { if (g && !g.over) $("#navTable").style.display = ""; }).catch(() => {});
+
 $("#exp").onclick = async () => {
   const z = await MJ.exportZip(); if (!z) return toast("내보낼 끝난 대국이 없습니다");
   const d = new Date(), n = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; await saveFile(new Blob([z], { type: "application/zip" }), `mahjong_records_${n}.zip`);

@@ -170,51 +170,75 @@ function takeFromWall(idx, W) {
   return lv;
 }
 
-// 각 자리의 점봉 상자. 모든 자리가 실제 개수를 기억한다. 내 것(직접 조작)은 끌 수 있다
-function stickBox(p, P) {
-  const mine = p === viewSeat() && manual();
-  const t = trayOf(p);
-  const box = h("div", "sbox" + (mine ? " mine" : "")); box.id = "bx-" + p;
-  if (mine) box.id = "tray";
+// 점봉 상자의 내용. 모든 자리가 실제 개수를 기억한다
+function stickBox(p) {
+  const t = trayOf(p), box = h("div", "sbox"); box.dataset.p = p;
   for (const v of STICKS) {          // 다섯 종류를 늘 같은 자리에 (없는 종류는 흐리게 ×0)
     const r = h("div", "tk" + (t[v] ? "" : " empty")), st = h("span", "pst v" + v); st.dataset.v = v;
-    if (mine) st.id = "tk-" + v;
-    r.title = `${v.toLocaleString()}점봉 ${t[v]}개`;
-    r.append(st, h("span", "cnt", "×" + t[v])); box.append(r);
+    r.append(h("span", "vl", v.toLocaleString()), st, h("span", "cnt", "×" + t[v])); box.append(r);
   }
   loanRows(box, p);
   return box;
 }
-// 구석 칸 높이: 맨 아래에 두었을 때 손패와 부딪히지 않으면 맨 아래, 부딪히면 손패 윗줄로 올린다.
-// 손패 너비는 지금 보이는 장수가 아니라 '쯔모패까지 있을 때'(14 - 3×부로)로 셈한다 — 패를 뽑고 버릴 때마다 부로가 오르내리지 않게.
-// offsetLeft/Width 는 회전 전(자리 기준) 좌표라 네 자리 모두 같은 계산
-function placeCorners() {
-  const LOW = D25 ? 24 : 8;                 // 2.5D 는 나무 테두리 안쪽까지
-  document.querySelectorAll(".tcorner").forEach((cn) => {
-    const p = +cn.id.slice(3), hr = document.getElementById("th-" + p), hand = document.getElementById("hd-" + p);
-    const nm = G.players[p].melds.length, tile = hand && hand.querySelector(".tile");
-    if (nm >= 4 || !tile || (D25 && p !== viewSeat())) { cn.style.bottom = nm ? LOW + "px" : ""; return; }      // 부로 4개면 손패가 한두 장뿐
-    const n = 14 - 3 * nm, sb = hr.querySelector(".sortbtn");
-    let right = hr.offsetLeft + hr.offsetWidth / 2 + (n * (tile.offsetWidth + 1) + 9) / 2;
-    if (sb) right += 10 + sb.offsetWidth;
-    // 맨 아래로 내렸을 때 손패 높이에 걸치는 것(부로 줄, 부로가 적으면 점봉 상자까지)의 왼쪽 끝
-    const top = 6 + hand.offsetHeight, H = cn.offsetHeight;
-    let left = Infinity;
-    for (const e of cn.querySelectorAll(".sbox, .meld")) {
-      let x = 0, y = 0;
-      for (let q = e; q && q !== cn; q = q.offsetParent) { x += q.offsetLeft; y += q.offsetTop; if (!cn.contains(q.offsetParent)) break; }
-      if (LOW + H - (y + e.offsetHeight) < top) left = Math.min(left, cn.offsetLeft + x);
-    }
-    cn.style.bottom = right + 14 > left ? (D25 && nm ? "71px" : "") : LOW + "px";      // 2.5D: 부로가 없을 때만 점봉 상자를 손패 위로 더 올린다
-  });
-}
+// 점봉이 오가는 곳: 내 점봉 판이 열려 있으면 그 판, 아니면 점봉 단추 / 상대는 이름 카드
 const boxOf = (p) => (p === viewSeat() && document.getElementById("tray")) || document.getElementById("bx-" + p) || document.getElementById("sc-" + p);
+
+// ---------------------------------------------------------------- 휴대폰 화면: 상대 카드 · 손패 줄 · 점봉 판 · 도라
+let TRAY = null;                 // 내 점봉 판: null(닫힘) · "view"(구경) · "pay"(낼 차례)
+let TRAY_AUTO = null;            // '알아서 내기' 를 눌렀을 때 부를 함수
+const HAND_W = { s: 34, m: 38, l: 43 };
+let HAND_SIZE = "m"; try { HAND_SIZE = localStorage.getItem("mj-phone-hand") || "m"; } catch (e) {}
+let HTS = 1.1;                   // 내 손패의 패 배율 (--ts). 패 너비 = 34px × HTS
+// 손패 한 장의 너비: 고른 크기로 하되, 14장과 양옆 단추가 화면에 다 들어가게
+function sizeHand() {
+  const W = innerWidth - MJ.inset.l - MJ.inset.r, w = Math.min(HAND_W[HAND_SIZE] || 38, (W - 144) / 14 - 1);
+  HTS = w / 34; const D = document.documentElement.style;
+  D.setProperty("--hts", HTS); D.setProperty("--dock", Math.round(46 * HTS + 10 + Math.max(4, MJ.inset.b * 0.55)) + "px");
+}
+const faceOf = (name) => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(name); return m ? [m[1], m[2]] : [name.slice(0, 1), name]; };
+function seatCard(p, badges) {
+  const P = G.players[p], [face, name] = faceOf(P.name), e = h("button", `pcard c${posOf(p)}` + (G.turn === p && !G.result && !DEALING ? " act" : "") + (P.riichi ? " ri" : ""));
+  e.id = "bx-" + p;
+  const top = h("span", "pt"); top.append(h("i", null, face), h("b", null, name));
+  const mid = h("span", "ps", (SCORE ? SCORE[p] : P.score).toLocaleString()); mid.id = "hs-" + p;
+  const bot = h("span", "pb"); bot.append(h("span", "wd" + (P.dealer ? " on" : ""), WIND_KO[P.wind] + (P.dealer ? " 친" : "")));
+  if (P.riichi) bot.append(h("span", "badge", "리치")); badges.forEach((x) => bot.append(x));
+  e.append(top, mid, bot);
+  e.onclick = () => { if (TASK_SYNC && TRAY === "pay") return; showDiff(p); DIFF_T = setTimeout(clearDiff, 3500); sticksPop(p, e); };
+  return e;
+}
+// 상대 카드를 누르면: 그 사람 기준 점수 차이 + 가진 점봉
+let POP_T = null;
+function sticksPop(p, at) {
+  closePop(); const b = stickBox(p); b.id = "spop"; b.classList.add("pop"); b.prepend(h("div", "poph", `${G.players[p].name} 의 점봉`)); document.body.append(b);
+  const r = at.getBoundingClientRect(), L = MJ.inset.l + 6, w = b.offsetWidth;
+  b.style.left = Math.max(L, Math.min(innerWidth - MJ.inset.r - 6 - w, r.left < innerWidth / 2 ? r.right + 8 : r.left - 8 - w)) + "px"; b.style.top = Math.max(6, Math.min(innerHeight - b.offsetHeight - 8, r.top)) + "px";
+  POP_T = setTimeout(closePop, 3500);
+}
+function closePop() { clearTimeout(POP_T); document.getElementById("spop")?.remove(); }
+window.addEventListener("pointerdown", (e) => { if (!(e.target.closest && e.target.closest("#spop"))) closePop(); }, true);
+// 도라 표시패 (탁 위의 것은 작으니 왼쪽 위에 크게 한 번 더). 아직 안 뒤집은 것은 뺀다
+function updDora() {
+  const box = $("#dora"); if (!box) return; box.innerHTML = ""; if (!G || !G.dora) return;
+  const W = wallLayout(G), l = DEALING && !DEAL.diced ? [] : G.dora.filter((_, i) => !HIDE.has("ind-" + W.dead[W.R + i]));
+  if (l.length) box.append(h("span", null, "도라 표시")); l.forEach((t) => box.append(tileEl(t, "sm")));
+}
+// 내 점봉 판을 연다/닫는다 (탁을 다시 그리지 않고)
+function setTray(mode) {
+  TRAY = mode; document.getElementById("tray")?.remove(); document.getElementById("bx-" + viewSeat())?.classList.toggle("on", !!mode);
+  if (!mode) return;
+  const me = viewSeat(), b = stickBox(me); b.id = "tray"; b.classList.add("tray", mode);
+  b.querySelectorAll(".pst[data-v]").forEach((e) => { e.parentElement.id = "tk-" + e.dataset.v; e.parentElement.dataset.v = e.dataset.v; });
+  if (TRAY_AUTO) { const a = h("button", "auto", "알아서 내기"); a.onclick = () => TRAY_AUTO && TRAY_AUTO(); b.append(a); }
+  $("#hud").append(b);
+}
 
 // ---------------------------------------------------------------- 그리기
 function render(opts = {}) {
   if (DEALING) opts = { ...opts, fullWall: true, noBar: true, dealing: true, diceHidden: !DEAL.diced };
   const tb = $("#tb");
   tb.innerHTML = "";
+  const hud = $("#hud"); hud.innerHTML = ""; sizeHand();
   document.querySelectorAll(".toverbox").forEach((e) => e.remove());
   tb.classList.toggle("d25", D25);
   if (!D25 || !G) T3D.detach();
@@ -226,7 +250,7 @@ function render(opts = {}) {
       [["새 대국 만들기", () => (go("/?setup=1"))]]));
     return;
   }
-  $("#info").textContent = `${G.rules_name} · ${G.mode}인 · ${G.round_label}`;
+  $("#info").textContent = `${G.rules_name} ${G.mode}인`; updDora(); syncSticks();
   document.body.classList.toggle("setb", G.kyoku_serial % 2 === 0);   // 패 두 벌을 국마다 번갈아 (노랑 / 파랑)
   // 랜덤 패산 대국 중에는 AI 손패 보기를 잠근다 (실제 대국처럼)
   const sa = $("#showAI"), lock = G.tile_mode === "random" && !G.over;
@@ -341,20 +365,14 @@ function render(opts = {}) {
       row.append(e);
     });
     side.append(river);
-    // 손패 · 부로 · 이름표
+    // 손패 · 부로 (이름은 탁 밖의 카드에)
     const hr = h("div", "thand"); hr.id = "th-" + p;
-    const plate = h("span", "plate");
-    const model = P.kind === "ai" ? P.model || "기준봇" : "";
-    plate.append(h("b", null, P.name));
-    if (model && model !== P.name) plate.append(h("span", "m", model));      // 이름과 같으면 한 번만
-    plate.title = model && model !== P.name ? `${P.name} · ${model}` : P.name;
-    if (P.riichi) plate.append(h("span", "badge", "리치"));
     const hand = h("div", "hand"); hand.id = "hd-" + p;
     const fold = folded.has(p);
     const open = !fold && p === me || reveal.has(p) || (G.tile_mode !== "random" && $("#showAI").checked);
     // 후리텐(버림패 · 동순 · 리치 후): 내 것은 늘, 다른 자리는 손패가 보일 때만. 유국 결과에서는 그때의 기록으로
     const fk = res && res.type === "draw" && reveal.has(p) ? (res.furiten || {})[String(p)] : P.furiten_kinds;
-    if (fk && fk.length && open) plate.append(furitenBadge(fk));
+    const furi = fk && fk.length && open ? [furitenBadge(fk)] : [];
     const big = p === me;
     // 쯔모패가 아직 손에 안 들어왔으면(산에서 끌어오기 전·날아오는 중) 어떤 패를 낼 수 있는지 표시하지 않는다 — 뽑기 전 스포 방지
     const drawPending = HIDE.has("dr-" + p) || PEND_STACK != null;
@@ -389,19 +407,15 @@ function render(opts = {}) {
       if (drawIn && !drawMarked && i === drawIdx) { e.id = "dr-" + p; e.classList.add("drawn"); drawMarked = true; }
       hand.append(e);
     });
+    const mineDock = p === me && !fold;               // 내 손패는 탁이 아니라 화면 아래의 손패 줄에
     if (P.draw && !drawIn) {
-      hand.append(h("span", "gap"));
       const d = mkTile(P.draw, true); d.id = "dr-" + p;
       if (HIDE.has(d.id)) d.classList.add("hidden-until");
-      hand.append(d);
-    }
-    hr.append(plate, hand);
-    if (p === me && open && P.hand.length > 1 && !DEALING && !declList().length) {
-      const sb = h("button", "sortbtn", "정리"); sb.title = "손패를 종류·숫자 순으로 정리";
-      sb.onclick = () => sortHand(p);
-      hr.append(sb);
-    }
-    side.append(hr);
+      if (mineDock) { const sl = h("div", "tslot"); sl.id = "slot"; sl.append(d); hand.append(sl); } else hand.append(h("span", "gap"), d);
+    } else if (mineDock && !drawIn && P.hand.length % 3 === 1) { const sl = h("div", "tslot"); sl.id = "slot"; hand.append(sl); }       // 쯔모패가 들어올 자리는 늘 비워 둔다
+    hr.append(hand);
+    if (!mineDock) side.append(hr);
+    if (p !== me) hud.append(seatCard(p, furi));
     // 뽑은 북(북도라): 강 오른쪽 빈자리에 패를 따로 내놓는다
     const kb = DEALING ? null : kitaBox(P.kita, "sm", bTile);
     if (kb) {
@@ -410,19 +424,28 @@ function render(opts = {}) {
       if (!kb.querySelector(".tile:not(.hidden-until)")) kb.classList.add("kwait");      // 첫 북이 날아오는 중이면 틀도 아직
       side.append(kb);
     }
-    // 오른쪽 아래 구석: 위에 점봉, 그 아래 부로 (첫 부로가 맨 아래, 다음 부로는 그 위로 쌓인다)
-    const corner = h("div", "tcorner"); corner.id = "cn-" + p;
-    corner.append(stickBox(p, P));
-    const ms = h("div", "melds" + (P.melds.length > 3 ? " four" : ""));      // 네 번째는 옆 칸에 (위로 더 쌓으면 패산을 덮음)
-    P.melds.forEach((m) => ms.append(meldEl(tableMeld(m, p), "sm", { label: false, fromName: m.from != null ? G.players[m.from].name : null,
-      tile: bTile })));
+    // 부로: 상대는 탁 구석에(첫 부로가 맨 아래, 다음은 그 위로), 내 것은 손패 줄의 쯔모 자리 오른쪽에
+    const corner = h("div", mineDock ? "dmelds" : "tcorner"); corner.id = "cn-" + p;
+    const ms = h("div", "melds" + (!mineDock && P.melds.length > 3 ? " four" : ""));      // 네 번째는 옆 칸에 (위로 더 쌓으면 패산을 덮음)
+    P.melds.forEach((m) => ms.append(meldEl(tableMeld(m, p), "sm", { label: false, fromName: m.from != null ? G.players[m.from].name : null, tile: bTile })));
     corner.append(ms);
-    side.append(corner);
+    if (!mineDock) side.append(corner);
     plane.append(side);
-    if (D25 && p === me && !fold) { hr.classList.toggle("act", side.classList.contains("act")); tb.append(hr); }       // 2.5D: 내 손패는 눕히지 않고 앞쪽에 세워 둔다
+    if (p === me) {
+      const dock = h("div", "dock" + (act ? " act" : "")); dock.id = "dock";
+      if (mineDock) {
+        const sb = h("button", "dbtnx sort", "정리"); sb.onclick = () => sortHand(p); sb.disabled = !(open && P.hand.length > 1 && !DEALING && !declList().length);
+        const tg = h("div", "mytag"); if (P.riichi) tg.append(h("span", "badge", "리치")); furi.forEach((x) => tg.append(x));
+        hr.append(corner); hr.prepend(tg); dock.append(sb, hr);
+      }
+      const bx = h("button", "dbtnx stick" + (TRAY ? " on" : "")); bx.id = "bx-" + p; bx.append(h("span", "pst v1000"), "점봉");
+      bx.onclick = () => { if (TRAY !== "pay") setTray(TRAY ? null : "view"); };
+      dock.append(bx); hud.append(dock);
+    }
   }
+  if (TRAY) setTray(TRAY);
   // 행동 버튼
-  if (!opts.noBar) renderBar(tb);
+  if (!opts.noBar) renderBar(hud);
   // 결과 / 종료 / 안내
   if (G.tile_mode !== "random") {
     tb.append(notice("손탁 화면은 랜덤 패산 전용입니다", "지금 대국은 '직접 입력'(오프라인 탁) 방식입니다. 랜덤 패산으로 바꾸면 여기서 계속 칠 수 있습니다.",
@@ -430,7 +453,6 @@ function render(opts = {}) {
   } else if (G.over && REVEAL_RESULT !== "hold") showOver(finalOverlay());
   else if (res && REVEAL_RESULT === true) showOver(resultOverlay());
   renderSide();
-  placeCorners();
   fitBoard();
   if (D25) T3D.attach(tb);
   if (HINT && !document.querySelector(".taskhint")) setHint(HINT);
@@ -468,21 +490,21 @@ function renderBar(tb) {
   if (autoPass()) return;                          // 곧 저절로 패스하므로 버튼을 잠깐 비추지 않는다
   const p = G.calc.player, acts = G.calc.actions;
   const bar = h("div", "tbar");
-  if (w.kind === "human_react") bar.append(h("div", "ttl", `${G.players[G.react.from].name} 의 ${G.react.tile} — 어떻게 할까요?`));
+  if (w.kind === "human_react") { const t = h("div", "ttl", `${G.players[G.react.from].name} 의 `); t.append(tileEl(G.react.tile, "sm")); bar.append(t); }
   const add = (label, cls, f, tiles) => {
     const b = h("button", cls || "");
     b.append(label);
-    (tiles || []).forEach((t) => b.append(tileEl(t, "xs")));
+    (tiles || []).forEach((t) => b.append(tileEl(t, "sm")));
     b.onclick = f; bar.append(b);
   };
   const hasRiichi = acts.some((a) => a.id.startsWith("riichi "));
   if (w.kind === "human_turn") {
     if (RIICHI) add("리치 취소", "", () => { RIICHI = false; render(); });
-    else if (hasRiichi) add("리치", "prim", () => { RIICHI = true; render(); setHint("리치: 선언하며 버릴 패를 내 강으로 끌어다 놓으세요"); });
+    else if (hasRiichi) add("리치", "prim", () => { RIICHI = true; render(); setHint("<b>리치</b>: 선언하며 버릴 패를 위로 끌어 올리세요"); });
     for (const a of acts) {
       const [v, arg] = a.id.split(" ");
       if (v === "discard" || v === "riichi") continue;
-      add(ACT_KO[v] + (arg && v !== "chi" ? " " + arg : ""), v === "tsumo" ? "win" : "prim", () => doAct(p, a.id));
+      add(ACT_KO[v], v === "tsumo" ? "win" : "prim", () => doAct(p, a.id), arg ? splitTiles(arg) : null);
     }
   } else {
     for (const a of acts) {
@@ -492,7 +514,7 @@ function renderBar(tb) {
       add((ACT_KO[v] || v) + " ", v === "ron" ? "win" : v === "pass" ? "" : "prim", () => doAct(p, a.id), tiles);
     }
   }
-  tb.append(bar);
+  if (bar.querySelector("button")) tb.append(bar);
 }
 
 function renderSide() {
@@ -530,31 +552,17 @@ function renderSide() {
 
 // 탁을 화면에 맞춘다. 배율은 transform 으로 (CSS zoom 은 Safari 와 Chrome 의 좌표 계산이 다르다)
 function fitBoard() {
-  const b = $("#tb"), wrap = b.parentElement, D = document.documentElement.style;
-  b.style.transform = ""; b.style.marginTop = "";
-  let top = 0, hgt = b.offsetHeight;
-  if (D25) {      // 눕힌 판의 윗변이 내려와 생긴 위쪽 빈자리를 잘라 낸다 (맞은편에 세운 패의 꼭대기까지 보이게)
-    top = Math.max(0, T3D.project(400, 20, T3D.STAND + 4)[1] - 6);
-    hgt = b.offsetHeight - top + 16;
-  }
-  const W = wrap.clientWidth, H = wrap.clientHeight - (D25 ? 34 : 0), z = Math.min(1.9, W / (b.offsetWidth + (D25 ? 30 : 0)), H / hgt);
+  sizeHand();
+  const b = $("#tb"), wrap = b.parentElement, D = document.documentElement.style, dock = parseFloat(D.getPropertyValue("--dock")) || 60;
+  // 보여 줄 위쪽 끝(맞은편에 세운 패의 꼭대기)과 아래쪽 끝(내 앞의 패산). 그 아래는 손패 줄 뒤로 들어간다
+  const top = D25 ? T3D.project(400, 26, T3D.STAND)[1] : 6, low = D25 ? T3D.project(400, 694)[1] : 694;
+  const W = wrap.clientWidth, H = innerHeight - dock - 5, z = Math.min(1.9, (W + 24) / b.offsetWidth, H / (low - top));
   b.dataset.z = String(z); b.style.transform = `scale(${z})`;
-  b.style.marginTop = (-top * z + Math.max(0, H - hgt * z) / 2) + "px";
+  b.style.marginTop = 3 - top * z + Math.max(0, H - (low - top) * z) / 2 + "px";
   D.setProperty("--z", z); D.setProperty("--iz", 1 / z);
-  fitHand(); fitOver();
+  fitOver();
 }
-// 내 손패는 손가락으로 집을 수 있게 탁보다 크게: 한 장 너비를 되도록 44px, 화면을 넘으면 줄인다
-let HANDZ = 1;
-function fitHand() {
-  const hr = document.querySelector(".tb > .thand, .tb .tside.p0 .thand"), hd = hr && hr.querySelector(".hand");
-  HANDZ = 1; if (!hd) return;
-  const t = hd.querySelector(".tile"), z = boardZoom(); if (!t) return;
-  const own = hr.parentElement.id === "tb", W = innerWidth - (MJ.inset.l + MJ.inset.r) - 16, n = Math.max(14, hd.children.length);
-  if (!own) return;
-  HANDZ = Math.max(1, Math.min(46 / (t.offsetWidth * z), W / (n * (t.offsetWidth + 1) + 10) / z));
-  hr.style.transform = `translateY(${32 / z}px) scale(${HANDZ})`;
-}
-function showOver(o) { const box = h("div", "toverbox"); box.append(o); $("#tb").parentElement.append(box); }
+function showOver(o) { const box = h("div", "toverbox"); box.append(o); document.body.append(box); }
 function fitOver() {
   const o = document.querySelector(".toverbox .tover"); if (!o) return;
   const wrap = o.parentElement, W = wrap.clientWidth - 16, H = wrap.clientHeight - 12;
@@ -581,7 +589,7 @@ function resultOverlay() {
       hand.append(h("span", null, " "), tileEl(w.win_tile, "sm", "hl"));
       (w.melds || []).forEach((m) => hand.append(meldEl(tableMeld(m, w.player), "xs", { label: false })));
       o.append(hand);
-      o.append(h("div", null, `${w.han >= 13 ? "" : w.han + "판 "}${w.han < 5 ? w.fu + "부 " : ""}${w.points.toLocaleString()}점`));
+      o.append(h("div", "ptl", `${w.han >= 13 ? "" : w.han + "판 "}${w.han < 5 ? w.fu + "부 " : ""}${w.points.toLocaleString()}점`));
     }
     const ind = h("div", "ura"); ind.append("도라 표시 ");
     G.dora.forEach((t) => ind.append(tileEl(t, "xs")));
@@ -607,11 +615,11 @@ function resultOverlay() {
       h("td", "r", P.score.toLocaleString()));
     t.append(tr);
   });
-  o.append(t);
+  const L = h("div", "ol"), Rt = h("div", "or"); L.append(...o.childNodes); o.classList.add("cols2"); Rt.append(t); o.append(L, Rt);
   const btns = h("div", "btns");
   const nx = h("button", "primary", G.over ? "최종 결과" : "다음 국 ▶");
   nx.onclick = async () => { if (G.waiting.kind === "result") { if (BUSY || nx.disabled) return; nx.disabled = true; const go = await aiFailGate(G.record_id); nx.disabled = false; if (go) post("/api/game/next"); } else { REVEAL_RESULT = false; render(); } };
-  btns.append(nx); o.append(btns);
+  btns.append(nx); Rt.append(btns);
   return o;
 }
 
@@ -664,7 +672,7 @@ async function fly(el, from, to, ms, scale) {
   await sleep(ms);
   el.remove();
 }
-function show(id) { const e = document.getElementById(id); if (e) e.classList.remove("hidden-until"); if (HIDE.delete(id) && id.startsWith("dr-")) updLeft(); }
+function show(id) { const e = document.getElementById(id); if (e) e.classList.remove("hidden-until"); if (HIDE.delete(id)) { if (id.startsWith("dr-")) updLeft(); else if (id.startsWith("ind-")) updDora(); } }
 
 // ---------------------------------------------------------------- 주사위
 // 주사위 하나: 3×3 칸에 눈을 찍는다 (1은 빨간 큰 눈)
@@ -689,15 +697,17 @@ async function rollDice(W) {
   if (btn) btn.classList.add("lit");
   if (dealer === me && manual()) {
     if (btn) btn.classList.add("rollbtn");
-    setHint(`<b>친</b>입니다 — 내 자리의 <b>주사위 버튼</b>을 눌러 굴리세요`);
+    setHint(`<b>친</b>입니다 — 주사위를 굴려 주세요`);
     await new Promise((res) => {
       const go = () => { window.removeEventListener("keydown", key); res(); };
       const key = (e) => { if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); go(); } };
       if (btn) btn.onclick = go;
+      const big = () => { if (document.getElementById("rollBig")) return; const b = h("div", "tbar"), x = h("button", "win", "🎲 주사위 굴리기"); b.id = "rollBig"; x.onclick = go; b.append(x); $("#hud").append(b); };
+      big();
       window.addEventListener("keydown", key);
-      TASK_SYNC = () => { const b = document.getElementById("db-" + dealer); if (b) { b.classList.add("lit", "rollbtn"); b.onclick = go; } };
+      TASK_SYNC = () => { const b = document.getElementById("db-" + dealer); if (b) { b.classList.add("lit", "rollbtn"); b.onclick = go; } big(); };
     });
-    TASK_SYNC = null;
+    TASK_SYNC = null; document.getElementById("rollBig")?.remove();
     setHint(null);
   } else {
     setHint(`<b>${dname}</b>(친)이 주사위 버튼을 누릅니다`);
@@ -755,7 +765,7 @@ async function rollDice(W) {
   cut.forEach((e) => e.classList.add("cutglow", "dead"));
   await sleep(900);
   // 도라 표시패를 뒤집는다
-  DEAL.diced = true;
+  DEAL.diced = true; updDora();
   document.querySelectorAll(".stk .lt.pre").forEach((e) => e.remove());
   document.querySelectorAll('[id^="ind-"].hidden-until').forEach((e) => { e.classList.remove("hidden-until"); e.classList.add("flipin", "glow"); });
   await sleep(800);
@@ -787,9 +797,9 @@ async function animDeal() {
       if (!src || !dst) continue;
       const block = () => { const b = h("div"); b.style.display = "flex"; b.style.gap = "1px"; for (let i = 0; i < cnt; i++) b.append(backTile("sm")); return b; };
       if (p === me && manual()) {
-        setHint(`<b>배패</b>: 빛나는 산의 ${cnt}장을 끌어서 손으로 가져오세요 (${round + 1}/4)`);
+        setHint(`<b>배패</b> ${round + 1}/4 — 빛나는 산의 ${cnt}장을 누르거나 손패로 끌어오세요`);
         const srcs = uniq.map((st) => document.getElementById("wk-" + st)).filter(Boolean);
-        const { at } = await dragTask(srcs, [dst.parentElement], block);
+        const { at } = await dragTask(srcs, [dst.parentElement], block, { tap: true, also: [".dock .thand"] });
         setHint(null);
         strip(sts);
         await flyTiles(Array(cnt).fill(null), at, rectC(document.getElementById("hd-" + p) || dst), 160, { mine: true });
@@ -829,9 +839,9 @@ async function animSort() {
 }
 // 예전 x 자리(x0)에서 지금 자리로 미끄러지게
 function slideFrom(els, x0) {
-  const z = boardZoom(), ms = 480 * SPEED;
+  const ms = 480 * SPEED;
   return orAway(Promise.all(els.map((e, i) => {
-    const dx = (x0[i] - e.getBoundingClientRect().left) / z;
+    const dx = (x0[i] - e.getBoundingClientRect().left);
     if (!(Math.abs(dx) >= 1)) return null;
     const lift = dx < 0 ? -12 : -4;                               // 오른쪽으로 가는 패가 위로 살짝 넘어간다
     return e.animate([{ transform: `translate(${dx}px, 0)` }, { transform: `translate(${dx / 2}px, ${lift}px)` }, { transform: "translate(0, 0)" }],
@@ -973,8 +983,9 @@ function applyDiff(base) {
   const sc = SCORE || G.players.map((q) => q.score);
   G.players.forEach((_, q) => {
     const e = document.getElementById("sc-" + q); if (!e) return;
-    const box = e.closest(".lcd");
+    const box = e.closest(".lcd"), hs = document.getElementById("hs-" + q);
     box.classList.remove("dpos", "dneg", "dbase");
+    if (hs) { const d = sc[q] - sc[base]; hs.className = "ps " + (q === base ? "" : d > 0 ? "dpos" : d < 0 ? "dneg" : ""); hs.textContent = q === base ? sc[q].toLocaleString() : (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(d).toLocaleString(); }
     if (q === base) { e.textContent = sc[q].toLocaleString(); box.classList.add("dbase"); return; }
     const d = sc[q] - sc[base];
     e.textContent = (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(d).toLocaleString();
@@ -985,7 +996,7 @@ function clearDiff() {
   clearTimeout(DIFF_T); DIFF_BASE = null;
   const sc = SCORE || (G ? G.players.map((q) => q.score) : []);
   sc.forEach((v, q) => {
-    const e = document.getElementById("sc-" + q); if (!e) return;
+    const e = document.getElementById("sc-" + q), hs = document.getElementById("hs-" + q); if (hs) { hs.className = "ps"; hs.textContent = v.toLocaleString(); } if (!e) return;
     e.textContent = v.toLocaleString();
     e.closest(".lcd")?.classList.remove("dpos", "dneg", "dbase");
   });
@@ -993,7 +1004,7 @@ function clearDiff() {
 
 // 점수 창과 오른쪽 자리 목록의 점수를 지금 화면 점수로
 function setSc(p) {
-  const s = document.getElementById("ss-" + p); if (s) s.textContent = SCORE[p].toLocaleString();
+  for (const k of ["ss-", "hs-"]) { const s = document.getElementById(k + p); if (s) s.textContent = SCORE[p].toLocaleString(); }
   if (DIFF_BASE != null) return applyDiff(DIFF_BASE);         // 점수 차이를 보는 중이면 차이도 새로
   const e = document.getElementById("sc-" + p); if (e) e.textContent = SCORE[p].toLocaleString();
 }
@@ -1140,7 +1151,7 @@ function handDrag(ev, el, p, id, t, idx) {
   if (!ev.isPrimary) return;
   grab(ev);
   if (DEALING) return;                 // 배패 받는 중·정렬 중에는 손패를 옮기지 않는다
-  const z = boardZoom(), x0 = ev.clientX, y0 = ev.clientY;
+  const x0 = ev.clientX, y0 = ev.clientY;
   let zone = id ? document.getElementById("rvbox-" + p) : null;
   let handBox = document.getElementById("hd-" + p);
   const w = el.offsetWidth, hgt = el.offsetHeight;
@@ -1174,10 +1185,12 @@ function handDrag(ev, el, p, id, t, idx) {
   };
   HAND_DRAG_SYNC = resync;
   const place = (x, y) => { g.style.left = x - g.offsetWidth / 2 + "px"; g.style.top = y - g.offsetHeight / 2 - LIFT + "px"; };
+  // 버리기: 강까지 안 가도 손패 줄보다 30px 넘게 위로 끌어 올려 놓으면 된다. 손패 줄로 되돌리면 취소
+  const onTable = (e) => !!zone && !!handBox && e.clientY < handBox.getBoundingClientRect().top - 30;
   const move = (e) => {
     lastX = e.clientX;
     if (!g && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) {
-      g = tileEl(t, ""); g.classList.add("drag-ghost"); g.style.transform = `scale(${z * HANDZ})`; document.body.append(g);
+      g = tileEl(t, ""); g.classList.add("drag-ghost"); g.style.setProperty("--ts", HTS * 1.15); document.body.append(g);
       el.style.display = "none";                       // 빠진 자리는 닫히고
       if (idx >= 0) showSlot(e.clientX);               // 원래 자리에 점선 칸이 남는다
       if (zone) zone.classList.add("dropzone");
@@ -1185,9 +1198,9 @@ function handDrag(ev, el, p, id, t, idx) {
     if (!g) return;
     place(e.clientX, e.clientY);
     if (lost) return;
-    if (zone) zone.classList.toggle("over", inside(zone, e.clientX, e.clientY, 30));
+    if (zone) { const on = onTable(e); zone.classList.toggle("over", on); g.classList.toggle("go", on); }
     const noInsert = idx < 0 && G.players[p].riichi;        // 리치 후 쯔모패는 손에 넣을 수 없다
-    if (!noInsert && handBox && inside(handBox, e.clientX, e.clientY, 24) && !(zone && inside(zone, e.clientX, e.clientY, 30))) showSlot(e.clientX);
+    if (!noInsert && handBox && inside(handBox, e.clientX, e.clientY, 24) && !onTable(e)) showSlot(e.clientX);
     else hideSlot();
   };
   const up = async (e) => {
@@ -1197,10 +1210,10 @@ function handDrag(ev, el, p, id, t, idx) {
     if (zone) zone.classList.remove("dropzone", "over");
     if (lost) { if (g) g.remove(); hideSlot(); render(BUSY ? { noBar: true } : {}); return; }
     const drop = () => doAct(p, id, el.id === "dr-" + p ? { at: idx } : { fromHand: true, at: idx });     // 쯔모패인지 손에 있던 패인지
-    if (!g) { if (id) toast(RIICHI ? "리치할 패를 내 강으로 끌어다 놓으세요" : "버리려면 내 강으로 끌어다 놓으세요"); return; }     // 누르기만 하면 버리지 않고 안내만
+    if (!g) { if (id) toast(RIICHI ? "리치할 패를 위로 끌어 올리세요" : "버리려면 패를 위로 끌어 올리세요"); return; }     // 누르기만 하면 버리지 않고 안내만
     g.remove();
     const k = slot; hideSlot();
-    if (zone && inside(zone, e.clientX, e.clientY, 30)) { el.style.display = ""; CLICK_FROM = { x: e.clientX, y: e.clientY }; drop(); return; }
+    if (onTable(e)) { el.style.display = ""; CLICK_FROM = { x: e.clientX, y: e.clientY }; drop(); return; }
     if (k != null) {                                    // 손패 위 → 그 자리에 끼워 넣기
       if (idx >= 0) {
         const [m] = MY_ORDER.splice(idx, 1); MY_ORDER.splice(k, 0, m);
@@ -1212,7 +1225,7 @@ function handDrag(ev, el, p, id, t, idx) {
     // 엉뚱한 곳 → 제자리로 (지금 화면의 그 패 자리로)
     el.style.display = ""; el.style.visibility = "hidden";
     const home = el.isConnected ? rectC(el) : null;
-    if (home) await fly(tileEl(t, ""), { x: e.clientX, y: e.clientY }, home, 200);
+    if (home) { const b = tileEl(t, ""); b.style.setProperty("--ts", HTS / boardZoom()); await fly(b, { x: e.clientX, y: e.clientY }, home, 200); }
     el.style.visibility = "";
   };
   window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
@@ -1240,7 +1253,8 @@ function inside(el, x, y, pad = 18) {
 // src 를 끌어서 zones 중 하나에 놓을 때까지 기다린다. 놓은 위치와 유령 요소를 돌려준다.
 // 끌기 과제: srcs 중 하나를 집어 zones 중 하나에 놓을 때까지 기다린다.
 // 요소 자체가 아니라 id 로 기억해서, 기다리는 사이 화면이 다시 그려져도(손패 정리·자리 옮기기 등) 새 요소로 이어진다.
-function dragTask(srcs, zones, makeGhost) {
+// o.tap: 누르기만 해도 놓은 것으로. o.also: 여기를 눌러도 첫 번째 src 를 고른 것으로. o.quit(fn): 바깥에서 그만두게 하는 함수를 받아 간다
+function dragTask(srcs, zones, makeGhost, o = {}) {
   const srcIds = srcs.map((e) => e.id).filter(Boolean), zoneIds = zones.map((e) => e.id).filter(Boolean);
   const curSrcs = () => srcIds.map((id) => document.getElementById(id)).filter(Boolean);
   const curZones = () => zoneIds.map((id) => document.getElementById(id)).filter(Boolean);
@@ -1256,8 +1270,11 @@ function dragTask(srcs, zones, makeGhost) {
       curSrcs().forEach((x) => x.classList.remove("dragme"));
       curZones().forEach((x) => x.classList.remove("dropzone", "over"));
     };
+    const done = (src) => { cleanup(); const s0 = document.getElementById(src.id) || src; resolve({ zone: curZones()[0], at: rectC(s0), src: s0 }); };
+    if (o.quit) o.quit(() => { if (busy) return; busy = true; cleanup(); resolve({ quit: true }); });
     const down = (e) => {
       if (busy) return;
+      if (o.also && e.isPrimary && e.target.closest && o.also.some((q) => e.target.closest(q)) && curSrcs()[0]) { e.preventDefault(); e.stopPropagation(); busy = true; return done(curSrcs()[0]); }
       // 입체(2.5D) 패산은 옆 더미가 살짝 겹쳐 보이므로, 정확히 그 요소가 아니어도 그 자리 안을 누르면 집은 것으로
       if (!e.isPrimary) return;
       const near = (x) => { const r = x.getBoundingClientRect(); return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); };
@@ -1274,6 +1291,7 @@ function dragTask(srcs, zones, makeGhost) {
       const move = (ev) => { place(ev.clientX, ev.clientY); curZones().forEach((zn) => zn.classList.toggle("over", inside(zn, ev.clientX, ev.clientY, 26))); };
       const up = async (ev) => {
         window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+        if (o.tap && ev.type === "pointerup" && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 9) { g.remove(); return done(src); }
         const hit = ev.type === "pointercancel" ? null : curZones().find((zn) => inside(zn, ev.clientX, ev.clientY, 26));
         g.classList.remove("drag-ghost"); g.remove();
         if (hit) { const now = document.getElementById(src.id) || src; cleanup(); resolve({ zone: hit, at: { x: ev.clientX, y: ev.clientY }, src: now }); return; }
@@ -1298,8 +1316,14 @@ async function manualDraw(ev, idx, W) {
   render({ noBar: true });
   const src = document.getElementById("wk-" + st), hand = document.getElementById("hd-" + p);
   if (!src || !hand) { PEND_STACK = null; takeFromWall(idx, W); return show("dr-" + p); }
-  setHint(ev.rinshan ? "<b>영상패</b>: 빛나는 왕패를 끌어서 손패로 가져오세요" : "빛나는 <b>패산</b>의 패를 끌어서 손패로 가져오세요");
-  const { at } = await dragTask([src], [hand], () => backTile("sm"));
+  // 안내는 처음 몇 번만 (맞은편 손패를 가리므로). 그 뒤로는 빛나는 쯔모 자리와 패산이 안내다
+  let seen = 9; try { seen = +(localStorage.getItem("mj-phone-drawhint") || 0); localStorage.setItem("mj-phone-drawhint", seen + 1); } catch (e) {}
+  if (ev.rinshan) setHint("<b>영상패</b> — 빛나는 왕패나 쯔모 자리를 누르세요"); else if (seen < 3) setHint("빛나는 <b>쯔모 자리</b>를 누르거나, 산에서 끌어오세요");
+  document.getElementById("slot")?.classList.add("want");
+  const job = dragTask([src], [hand], () => backTile("sm"), { tap: true, also: ["#slot"] }), mark = TASK_SYNC;
+  TASK_SYNC = () => { mark(); document.getElementById("slot")?.classList.add("want"); };
+  const { at } = await job;
+  document.getElementById("slot")?.classList.remove("want");
   setHint(null);
   PEND_STACK = null;
   takeFromWall(idx, W);
@@ -1311,12 +1335,12 @@ async function manualDraw(ev, idx, W) {
 async function manualRiichi(p) {
   SFX.riichi();                                     // 리치 효과음 (직접 넣은 소리 파일)
   await ensure1000(p);
-  render({ noBar: true });
+  TRAY = "pay"; render({ noBar: true });
   const tk = document.getElementById("tk-1000"), spot = document.getElementById("rs-" + p);
-  if (!tk || !spot) return show("rst-" + p);
-  setHint("리치! <b>1,000점봉</b>을 점봉 상자에서 끌어서 탁 위 리치 자리에 놓으세요");
-  const { at } = await dragTask([tk], [spot], () => h("span", "pst"));
-  setHint(null);
+  if (!tk || !spot) { setTray(null); return show("rst-" + p); }
+  setHint("<b>리치!</b> 1,000점봉을 누르거나 탁 가운데로 끌어 놓으세요");
+  const { at } = await dragTask([tk], [spot], () => h("span", "pst"), { tap: true });
+  setHint(null); setTray(null);
   const dst = document.getElementById("rst-" + p) || spot;
   moveStick(p, 1000, -1); moveStick(poolIdx(), 1000, 1);
   await fly(h("span", "pst"), at, rectC(dst), 140);
@@ -1419,35 +1443,38 @@ function loanRows(box, p) {
   for (const [cls, n, tip] of [["black", TR.black[p], "흑봉: 1개 = 빌린 10,000점 (점봉 합에서 빼야 내 점수)"], ["lent", TR.lent[p], "빌려준 점봉: 1개 = 10,000점 (점봉 합에 더해야 내 점수)"]]) {
     let r = box.querySelector(".tk." + cls);
     if (!n) { if (r) r.remove(); continue; }
-    if (!r) { r = h("div", "tk " + cls); r.append(h("span", "pst " + cls), h("span", "cnt")); box.append(r); }
+    if (!r) { r = h("div", "tk " + cls); r.append(h("span", "vl", cls === "black" ? "흑봉" : "빌려줌"), h("span", "pst " + cls), h("span", "cnt")); box.append(r); }
     r.title = tip; r.querySelector(".cnt").textContent = "×" + n;
   }
 }
-// 점봉 상자의 개수만 고친다 (탁 전체를 다시 그리지 않고). v: 방금 바뀐 종류 → 숫자를 잠깐 밝게
+// 보이는 점봉 상자의 개수만 고친다. v: 방금 바뀐 종류 → 숫자를 잠깐 밝게
 function refreshBox(p, v) {
-  const box = boxOf(p); if (!box || !box.classList.contains("sbox")) return;
   const t = TR && TR.t[p]; if (!t) return;
-  for (const st of box.querySelectorAll(".pst[data-v]")) {
-    const r = st.parentElement, x = +st.dataset.v, c = r.querySelector(".cnt");
-    r.classList.toggle("empty", !t[x]); r.title = `${x.toLocaleString()}점봉 ${t[x]}개`; c.textContent = "×" + t[x];
-    if (x === v) { c.classList.remove("chg"); void c.offsetWidth; c.classList.add("chg"); }
-  }
-  loanRows(box, p);
+  document.querySelectorAll(`.sbox[data-p="${p}"]`).forEach((box) => {
+    for (const st of box.querySelectorAll(".pst[data-v]")) {
+      const r = st.parentElement, x = +st.dataset.v, c = r.querySelector(".cnt");
+      r.classList.toggle("empty", !t[x]); c.textContent = "×" + t[x];
+      if (x === v) { c.classList.remove("chg"); void c.offsetWidth; c.classList.add("chg"); }
+    }
+    loanRows(box, p);
+  });
 }
 
 // 내가 to 에게 amt 를 낸다: 점봉을 하나씩 끌어서. 더 냈으면 거스름돈이 돌아온다.
 async function manualPay(to, amt) {
   const me = viewSeat(), target = [...SCORE]; target[me] -= amt; target[to] += amt;
   let paid = 0;
-  if (!$("#tray")) render({ noBar: true });       // 연출 도중에 '직접 쯔모·점봉' 을 켰으면 점봉 상자를 끌 수 있는 것으로 다시 그린다
+  let quit = null, auto = false; TRAY_AUTO = () => { auto = true; if (quit) quit(); };
+  setTray("pay");
   if (Sticks.total(TR.t[me]) < amt) {              // 가진 점봉으로 모자라면 먼저 빌린다 (흑봉)
     const L = loanFor(SCORE, target, true), next = Sticks.solve(TR.t, stickAmt(SCORE, L.black, L.lent));
     if (next) { Object.assign(TR, L); toast("점봉이 모자라 흑봉을 받고 10,000점을 빌립니다"); await playMoves(next, { ms: 450, loan: true }); G.players.forEach((_, i) => refreshBox(i)); }
   }
-  while (paid < amt) {
-    setHint(`<b>${G.players[to].name}</b> 에게 <b>${amt.toLocaleString()}점</b>을 내세요 — 점봉을 끌어서 상대 점봉 자리에 (낸 금액 ${paid.toLocaleString()})`);
+  while (paid < amt && !auto) {
+    setHint(`<b>${G.players[to].name}</b> 에게 <b>${amt.toLocaleString()}점</b> 내기 · 남은 금액 <b>${(amt - paid).toLocaleString()}</b>`);
     const toks = STICKS.filter((v) => TR.t[me][v] > 0).map((v) => document.getElementById("tk-" + v)).filter(Boolean);
-    const { at, src } = await dragTask(toks, [boxOf(to), document.getElementById("sc-" + to)].filter(Boolean), (s) => h("span", "pst v" + s.dataset.v));
+    const { at, src, quit: q } = await dragTask(toks, [boxOf(to), document.getElementById("sc-" + to)].filter(Boolean), (s) => h("span", "pst v" + s.dataset.v), { tap: true, quit: (f) => (quit = f) });
+    quit = null; if (q) break;
     const v = +src.dataset.v;
     moveStick(me, v, -1);
     await fly(h("span", "pst v" + v), at, rectC(boxOf(to)), 160);
@@ -1455,13 +1482,13 @@ async function manualPay(to, amt) {
     SFX.stick();
     paid += v;
   }
-  setHint(null);
+  setHint(null); TRAY_AUTO = null; setTimeout(() => { if (TRAY === "pay") setTray(null); }, 900 * SPEED);
   if (paid > amt) {   // 거스름돈
     const lab = h("div", "amt", `거스름 ${(paid - amt).toLocaleString()}`);
     const b = rectC(boxOf(me)); lab.style.left = b.x - 40 + "px"; lab.style.top = b.y - 50 + "px"; document.body.append(lab);
     setTimeout(() => lab.remove(), 1400 * SPEED);
   }
-  await settleTo(target, [[to, me]]);              // 거스름. 상대에게 잔돈이 없으면 다른 사람이 바꿔 준다
+  await settleTo(target, paid < amt ? [[me, to]] : [[to, me]]);              // 거스름. 상대에게 잔돈이 없으면 다른 사람이 바꿔 준다
 }
 
 // ---------------------------------------------------------------- 상태 적용

@@ -54,7 +54,7 @@ table.rank tbody tr { cursor: pointer; } table.rank tbody tr:hover td { backgrou
 .luckbox { background: #fbfaf5; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 #prof .luckgrid .li:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; }
 #prof .ptcard { max-width: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 22px; margin-top: 4px; } #prof .ptcard .r, #prof .ptcard .r.tot { border: 0; margin: 0; padding: 1px 0; }
-@media (max-width: 720px) { .pfr { grid-template-columns: 1fr; } .yk { columns: 1; } .pfh, .pfb { padding-left: 14px; padding-right: 14px; } .pfr .g { grid-template-columns: 26px 84px 1fr 58px; } .pfr .g .o { grid-column: 2 / -1; } }
+@media (max-width: 1000px) { .pfr { grid-template-columns: 1fr; } .yk { columns: 1; } .pfh, .pfb { padding-left: 14px; padding-right: 14px; } .pfr .g { grid-template-columns: 26px 84px 1fr 58px; } .pfr .g .o { grid-column: 2 / -1; } }
 .luckgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px 22px; max-width: 1330px; }
 .luckgrid .lt { display: flex; align-items: center; gap: 8px; } .luckgrid .w { font-size: 11px; color: var(--muted); margin-left: auto; }
 .luckgrid .lb { position: relative; height: 7px; border-radius: 4px; background: #ebe8dd; margin: 6px 0 4px; overflow: hidden; }
@@ -121,11 +121,19 @@ main { padding: 10px calc(var(--sr, 0px) + 10px) calc(var(--sb, 0px) + 20px) cal
 main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 42px; } .card { padding: 12px; } .legend { line-height: 1.6; }
 #prof .box { width: 100vw; max-width: 980px; max-height: 100vh; height: 100vh; border-radius: 0; } .pfh { padding-top: calc(var(--st, 0px) + 12px); padding-left: calc(var(--sl, 0px) + 14px); padding-right: calc(var(--sr, 0px) + 14px); }
 .pfb { padding-left: calc(var(--sl, 0px) + 14px); padding-right: calc(var(--sr, 0px) + 14px); padding-bottom: calc(var(--sb, 0px) + 24px); -webkit-overflow-scrolling: touch; }
+.sortrow { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 14px; } .sortrow select { flex: 1; min-height: 44px; border-radius: 10px; font-size: 15px; } .sortrow button { min-height: 44px; border-radius: 10px; }
+.rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; } .rcard { border: 1px solid var(--line); border-radius: 15px; padding: 12px 13px; background: #fff; font-variant-numeric: tabular-nums; } .rcard:active { background: #faf7ee; } .rcard.human { background: #fff8e6; border-color: #ecd9a4; }
+.rt { display: flex; align-items: center; gap: 8px; } .rpl { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: #e8e5dc; flex: none; } .rpl.p1 { background: #f0bf45; } .rpl.p2 { background: #b9c9d8; } .rpl.p3 { background: #d6a678; }
+.rt .pname { font-size: 17px; min-height: 0; font-weight: 800; } .rg { color: var(--muted); font-size: 13px; } .rpt { margin-left: auto; font-size: 20px; } .rpt small { font-size: 12px; color: var(--muted); margin-left: 2px; }
+.rb { display: flex; align-items: center; gap: 9px; margin: 9px 0; font-size: 14px; } .rb .bar { flex: 1; width: auto; height: 11px; border-radius: 6px; } .rb .cnt { margin: 0; font-size: 12.5px; }
+.rgd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .rgd > div { background: rgba(120,105,60,.07); border-radius: 9px; padding: 5px 4px; text-align: center; min-width: 0; } .rgd > div > span { display: block; font-size: 11.5px; color: var(--muted); } .rgd b { font-size: 14px; } .rgd small { font-weight: 600; font-size: 11px; } .rgd .hot { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rcard details .rgd { grid-template-columns: repeat(3, 1fr); margin-top: 4px; } .rcard summary, .more summary { font-size: 13px; color: var(--muted); padding: 10px 2px 4px; list-style: none; } .rcard summary::after, .more summary::after { content: " ▾"; } details[open] > summary::after { content: " ▴" !important; } .rcard .yms { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.modal { z-index: 30; }
 .opt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; }
 </style>
 </head>
-<body>
-<header><h1>🏆 랭킹</h1><div class="spacer"></div><button data-nav="/home">홈</button><button data-nav="/table" id="navTable" style="display:none">대국</button><button data-nav="/records">📜 패보</button></header>
+<body data-tab="ranking">
+<header><h1>🏆 랭킹</h1><div class="spacer"></div></header>
 <main>
   <div class="card">
     <div class="ptabs" id="ptabs" role="tablist" aria-label="기간"></div>
@@ -135,7 +143,7 @@ main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 4
       <input type="checkbox" id="mergeEffort" checked hidden><label class="chk"><input type="checkbox" id="hideHuman"> 나 빼고 보기</label></div>
     <div class="wpanel" id="wpanel" style="display:none"></div>
     <div id="box"></div>
-    <div class="legend" id="legend">
+    <details class="more"><summary>숫자 설명</summary><div class="legend" id="legend">
       <span><i class="r1"></i>1위</span><span><i class="r2"></i>2위</span><span><i class="r3"></i>3위</span><span><i class="r4"></i>4위</span>
       <span>· M리그 규칙으로 끝까지 친 4인 대국만 집계 · pt = (최종점수 − 30,000) ÷ 1,000 + 순위점(+50/+10/−10/−30)</span>
       <span>· 일·주·월·연은 대국을 <b>시작한</b> 날짜 기준이고, 주는 월요일부터입니다. 프로필과 역만 기록도 고른 기간의 대국만 셉니다</span>
@@ -143,7 +151,7 @@ main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 4
       <span>· 화료율·방총률·리치율은 국 단위</span>
       <span>· 패 운 = 패가 잘 들어왔나, 점수 운 = 운으로 얻거나 잃은 점수(한 대국 평균). 50 = 평균, 누르면 프로필에서 항목별로 볼 수 있습니다 <button class="helpq" onclick="luckHelp()" title="운 지수 설명 보기">?</button></span>
       <span>· 지금 패 운 비중: <b id="wline"></b></span>
-    </div>
+    </div></details>
   </div>
   <div class="card" id="scard" style="margin-top:14px; display:none">
     <h2>🪑 시작 자리별 승률</h2>
@@ -160,6 +168,7 @@ main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 4
 <script src="common.js"></script>
 <script>
 let DATA = null;
+const OPEN_ROWS = new Set();      // '지표 전체' 를 펼쳐 둔 카드
 let SORT = { key: "pt", asc: false };
 const pct = (x) => (x * 100).toFixed(1) + "%";
 const signed = (x) => `<span class="${x >= 0 ? "pos" : "neg"}">${x >= 0 ? "+" : ""}${x.toFixed(1)}</span>`;
@@ -280,51 +289,26 @@ function render() {
     renderSeats(); renderYakumanLog(); if (PROF) closeProfile();
     return;
   }
-  const t = h("table", "rank");
-  const hr = h("tr");
-  for (const [k, label, cls] of COLS) {
-    const th = h("th", `${cls} ${SORT.key === k ? "sorted" + (SORT.asc ? " asc" : "") : ""} ${k === "name" ? "namehead" : ""}`);
-    (HEAD2[k] || label).split("\n").forEach((s, i) => { if (i) th.append(h("br")); th.append(s); });
-    if (HEAD_TIP[k]) th.title = HEAD_TIP[k];
-    th.onclick = () => { SORT = SORT.key === k ? { key: k, asc: !SORT.asc } : { key: k, asc: ASC_FIRST.has(k) }; render(); };
-    hr.append(th);
-  }
-  const thead = h("thead"); thead.append(hr); t.append(thead);
-  const tb = h("tbody");
+  // 휴대폰: 표 대신 카드. 정렬은 위의 목록에서 고르고, 나머지 지표는 카드 안에서 펼친다
+  const so = h("div", "sortrow"), sel = h("select"); COLS.filter(([k]) => !["place", "ranks"].includes(k)).forEach(([k, label]) => { const o = h("option", null, label); o.value = k; o.selected = k === SORT.key; sel.append(o); });
+  const dir = h("button", null, SORT.asc ? "낮은 순 ▲" : "높은 순 ▼"); dir.onclick = () => { SORT.asc = !SORT.asc; render(); };
+  sel.onchange = () => { SORT = { key: sel.value, asc: ASC_FIRST.has(sel.value) }; render(); };
+  so.append(h("span", null, "정렬"), sel, dir); box.append(so);
+  const col = Object.fromEntries(COLS.map((c) => [c[0], c])), cards = h("div", "rcards");
+  const cell = (r, k) => { const d = h("div", SORT.key === k ? "hot" : ""), v = h("b"); if (k === "luck" || k === "ptluck") { const o = LUCK && LUCK.rows[r.name]; if (o) { v.append(luckPill(k === "luck" ? luckIndex(o, W) : o.points_index)); if (k === "ptluck" && o.points != null) v.append(h("small", null, " " + signPt(o.points / r.games))); } else v.textContent = LUCK_ERR ? "—" : LUCK_BUSY; } else v.innerHTML = col[k][3](r) === "" ? "0" : col[k][3](r); d.append(h("span", null, col[k][1]), v); return d; };
   for (const r of rows) {
-    const tr = h("tr", r.human ? "human" : "");
-    tr.onclick = (e) => { if (!e.target.closest("a") && !String(getSelection())) openProfile(r.name); };
-    for (const [k, , cls, fmt] of COLS) {
-      const td = h("td", `${cls} ${k === "place" ? "place" : ""} ${k === "name" ? "name" : ""}`);
-      if (k === "name") {
-        const nb = h("button", "pname", r.name); nb.title = "프로필 보기"; nb.onclick = (e) => { e.stopPropagation(); openProfile(r.name); }; td.append(nb);
-        if (r.variants && r.variants.length) {        // 합쳐진 effort 설정별 대국 수
-          const lab = (v) => v.name === r.name ? "표기 없음" : (v.name.startsWith(r.name) ? v.name.slice(r.name.length).trim().replace(/^[(\[]|[)\]]$/g, "") : v.name);
-          td.append(h("div", "vars", r.variants.map((v) => `${lab(v)} ${v.games}`).join(" · ")));
-        }
-        if (r.yakuman.length) { const ys = h("div", "yms"); r.yakuman.forEach((e) => ys.append(ymBadge(e))); td.append(ys); }
-      }
-      else if (k === "luck" || k === "ptluck") {
-        const o = LUCK && LUCK.rows[r.name];
-        if (o) {
-          td.classList.add("luck"); td.append(luckPill(k === "luck" ? luckIndex(o, W) : o.points_index), h("span", "more", "›"));
-          if (k === "ptluck" && o.points != null) { const v = o.points / r.games; td.append(h("span", "pv " + (v >= 0 ? "ptup" : "ptdn"), signPt(v))); }
-          td.title = (k === "luck" ? `비중: ${luckWText()}\n` : "") + "누르면 프로필에서 배패·쯔모·도라·승부처 운을 봅니다";
-          td.onclick = (e) => { e.stopPropagation(); openProfile(r.name, "luck"); };
-        } else td.textContent = LUCK_ERR ? "—" : LUCK_BUSY;
-      }
-      else td.innerHTML = fmt(r);
-      tr.append(td);
-    }
-    tb.append(tr);
+    const c = h("div", "rcard" + (r.human ? " human" : "")), top = h("div", "rt"), nb = h("button", "pname", r.name), pt = h("span", "rpt"); pt.innerHTML = signed(r.pt); pt.append(h("small", null, "pt"));
+    top.append(h("span", "rpl p" + r.place, r.place), nb, h("span", "rg", `${r.games}대국`), pt); c.append(top);
+    const bar = h("div", "rb"); bar.innerHTML = col.ranks[3](r); bar.prepend(h("b", null, r.avg_rank.toFixed(2) + "위")); c.append(bar);
+    if (r.yakuman.length) { const ys = h("div", "yms"); r.yakuman.forEach((e) => ys.append(ymBadge(e))); c.append(ys); }
+    const g = h("div", "rgd"); ["luck", "ptluck", "win_rate", "dealin_rate"].forEach((k) => g.append(cell(r, k))); if (!["luck", "ptluck", "win_rate", "dealin_rate", "name", "games", "pt", "avg_rank"].includes(SORT.key)) g.append(cell(r, SORT.key)); c.append(g);
+    const more = h("details"), sm = h("summary", null, "지표 전체"), g2 = h("div", "rgd"); ["avg_pt", "top_rate", "rentai", "last_avoid", "riichi_rate", "avg_win", "avg_score", "best", "yakuman"].forEach((k) => g2.append(cell(r, k)));
+    more.append(sm, g2); more.open = OPEN_ROWS.has(r.name); more.ontoggle = () => (more.open ? OPEN_ROWS.add(r.name) : OPEN_ROWS.delete(r.name)); c.append(more);
+    c.onclick = (e) => { if (!e.target.closest("a, details")) openProfile(r.name, e.target.closest(".luck") ? "luck" : undefined); };
+    cards.append(c);
   }
-  t.append(tb);
-  box.append(t);
-  renderSeats();
-  renderYakumanLog();
-  if (PROF) paintProfile();
+  box.append(cards); renderSeats(); renderYakumanLog(); if (PROF) paintProfile();
 }
-
 // ---------- 프로필 ----------
 // 이름을 누르면 뜨는 창: 요약 · 최근 대국 · 역 횟수 · 운 상세
 let PROF = null, PROF_N = 5, PLACE = new Map();   // PROF = 열려 있는 이름, PLACE = 지금 기준으로 매긴 순위
@@ -582,7 +566,7 @@ try { $("#mergeEffort").checked = localStorage.getItem("mahjong-ai-rank-merge-ef
 $("#mergeEffort").onchange = () => { try { localStorage.setItem("mahjong-ai-rank-merge-effort", $("#mergeEffort").checked ? "1" : "0"); } catch (e) {} load(); };
 paintTabs(); loadMin(); load();
 document.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = () => MJ.go(b.dataset.nav)));
-api("/api/game").then((g) => { if (g && !g.over) $("#navTable").style.display = ""; }).catch(() => {});
+
 </script>
 </body>
 </html>
