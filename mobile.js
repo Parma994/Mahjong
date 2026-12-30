@@ -13,6 +13,9 @@
     return Promise.race([main, new Promise((_, no) => { const f = () => no(new DOMException("그만둠", "AbortError")); if (o.signal.aborted) f(); else o.signal.addEventListener("abort", f, { once: true }); })]);
   };
   window.go = (path) => MJ.go(path);
+  // 앱 안의 주소("/records" 등)를 새 창으로 열면 앱 밖으로 나가 404 가 된다 → 앱 안에서 이동
+  const realOpen = window.open.bind(window);
+  window.open = (url, ...a) => (typeof url === "string" && url.startsWith("/") ? (MJ.go(url), null) : realOpen(url, ...a));
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
     const href = a.getAttribute("href") || a.getAttribute("xlink:href") || "";

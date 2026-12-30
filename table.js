@@ -637,7 +637,7 @@ function finalOverlay() {
   const sec = Math.max(G.play_seconds || 0, PlayClock.total());
   if (sec) o.append(h("div", "hint", `⏱ 플레이 시간 ${PlayClock.fmt(sec)}`));
   const btns = h("div", "btns");
-  const a = h("button", null, "패보 보기"); a.onclick = () => window.open(`/records#id=${encodeURIComponent(G.record_id)}`, "_blank");
+  const a = h("button", null, "패보 보기"); a.onclick = () => go(`/records#id=${encodeURIComponent(G.record_id)}`);
   const b = h("button", "primary", "새 대국"); b.onclick = () => (go("/?setup=1"));
   btns.append(a, b); o.append(btns);
   return o;
