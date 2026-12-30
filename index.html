@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>마작 AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="마작 AI">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1f4d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: manipulation; background: #1f4d3a; overscroll-behavior: none; font-family: -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+#page { position: fixed; left: 0; top: 0; border: 0; background: #f3f1ec; transform-origin: 0 0; }
+#probe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; text-align: center; padding: 24px; background: radial-gradient(circle at 50% 40%, #2f7a56, #1a4632 80%); transition: opacity .3s; }
+#boot.done { opacity: 0; pointer-events: none; }
+#boot h1 { margin: 0; font-size: 26px; } #boot .st { font-size: 15px; opacity: .85; min-height: 1.5em; line-height: 1.5; max-width: 420px; }
+#boot .bar { width: 180px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; } #boot .bar i { display: block; height: 100%; width: 8%; background: #ffd76a; border-radius: 3px; transition: width .5s; }
+#boot button { font: inherit; padding: 9px 18px; border-radius: 9px; border: 0; background: #fff; color: #222; }
+#boot img { width: 84px; height: 84px; border-radius: 19px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+#warn { position: fixed; left: 12px; right: 12px; top: calc(8px + env(safe-area-inset-top)); z-index: 6; background: #7a4a00; color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; line-height: 1.5; display: none; }
+</style>
+</head>
+<body>
+<iframe id="page" title="마작 AI" allow="autoplay; web-share; clipboard-write"></iframe>
+<div id="probe"></div>
+<div id="warn"></div>
+<div id="boot"><img src="icons/icon-192.png" alt=""><h1>마작 AI</h1><div class="bar"><i></i></div><div class="st">여는 중…</div></div>
+<script src="shell.js"></script>
+</body>
+</html>

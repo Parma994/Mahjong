@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>마작 AI · M리그 랭킹</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="mobile.js"></script>
+<link rel="stylesheet" href="common.css">
+<style>
+html, body { min-width: 0 !important; } header { flex-wrap: wrap; row-gap: 6px; height: auto !important; } header * { white-space: nowrap; } header .grp { flex-wrap: wrap; }
+main { min-width: 0; display: block; max-width: 1400px; margin: 0 auto; }
+main > .card { min-width: 0; }
+.sum { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+table.rank { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+table.rank th, table.rank td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.rank th { line-height: 1.3; vertical-align: bottom; font-size: 12px; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; position: sticky; top: 0; background: #fff; }
+table.rank th.sorted { color: var(--ink); }
+table.rank th.sorted::after { content: " ▾"; }
+table.rank th.sorted.asc::after { content: " ▴"; }
+table.rank td.l, table.rank th.l { text-align: left; }
+table.rank tr.human td { background: #fff8e6; }
+table.rank td.place { font-weight: 700; width: 36px; }
+table.rank td.name { font-weight: 600; white-space: normal; min-width: 130px; }
+/* 묶음마다 옅은 세로줄: 성적 | 운 | 비율·점수 */
+table.rank .gs { border-left: 1px solid var(--line); padding-left: 10px; }
+table.rank td.name .yms { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; } table.rank td.name .ym { padding: 1px 7px; font-size: 10.5px; }
+/* 좁은 창·휴대폰: 표가 카드 밖으로 나가지 않고 안에서 옆으로 밀린다 (이름은 왼쪽에 고정) */
+@media (max-width: 1180px) {
+  #box { overflow-x: auto; }
+  table.rank td.name, table.rank th.namehead { position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+  table.rank tr.human td.name { background: #fff8e6; }
+}
+@media (max-width: 600px) { table.rank td.name { min-width: 96px; max-width: 120px; } }
+table.rank td.name .vars { font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
+table.rank td.luck { cursor: pointer; } table.rank td.luck, table.rank th.lk { text-align: center; } table.rank td.luck .more { font-size: 10px; color: var(--muted); margin-left: 3px; }
+table.rank td.luck .pv { display: block; font-size: 11.5px; margin-top: 1px; }
+table.rank tbody tr { cursor: pointer; } table.rank tbody tr:hover td { background: #f6f3ea; } table.rank tr.human:hover td { background: #fff1cc !important; }
+.pname { border: 0; background: none; padding: 0; font-weight: 600; text-align: left; white-space: normal; cursor: pointer; } .pname:hover { background: none; text-decoration: underline; }
+/* 프로필 창 */
+#prof .box { width: min(980px, 95vw); max-height: 92vh; padding: 0; gap: 0; overflow: hidden; }
+.pfh { display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.pfh .t { flex: 1; min-width: 0; } .pfh h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; } .pfh .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; } .pfh .yms { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.pfb { overflow-y: auto; padding: 4px 20px 20px; overscroll-behavior: contain; }
+.pfb h4 { font-size: 15px; margin: 20px 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .pfb h4 .n { font-weight: 400; font-size: 12.5px; color: var(--muted); } .pfb h4 .seg { margin-left: auto; font-size: 12.5px; font-weight: 400; } .pfb .seg button.on { background: var(--accent); color: #fff; }
+.pfk { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-top: 14px; }
+.pfk > div { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; } .pfk .k { font-size: 11.5px; color: var(--muted); } .pfk .v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pfr { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 8px 22px; align-items: start; } .pfr svg { width: 100%; height: auto; display: block; }
+.pfr .g { display: grid; grid-template-columns: 26px 92px 62px 58px 1fr; gap: 2px 8px; align-items: center; padding: 6px 6px; border-bottom: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; color: inherit; text-decoration: none; }
+.pfr .g:hover { background: #f6f3ea; } .pfr .g .r { text-align: right; } .pfr .g .d { color: var(--muted); font-size: 12px; white-space: nowrap; } .pfr .g .o { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.rk { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #1d1d1b; }
+.yk { columns: 2; column-gap: 28px; } .yk .y { break-inside: avoid; display: grid; grid-template-columns: 92px 1fr 38px 44px; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.yk .b { height: 9px; } .yk .b i { display: block; height: 100%; min-width: 2px; background: #2a6249; border-radius: 0 4px 4px 0; } .yk .c { text-align: right; font-weight: 700; } .yk .p { text-align: right; color: var(--muted); font-size: 12px; }
+.pfn { color: var(--muted); font-size: 12.5px; line-height: 1.7; margin-top: 8px; } .pfn a { color: inherit; } .pfn b { color: var(--ink); }
+.luckbox { background: #fbfaf5; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+#prof .luckgrid .li:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; }
+#prof .ptcard { max-width: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 22px; margin-top: 4px; } #prof .ptcard .r, #prof .ptcard .r.tot { border: 0; margin: 0; padding: 1px 0; }
+@media (max-width: 720px) { .pfr { grid-template-columns: 1fr; } .yk { columns: 1; } .pfh, .pfb { padding-left: 14px; padding-right: 14px; } .pfr .g { grid-template-columns: 26px 84px 1fr 58px; } .pfr .g .o { grid-column: 2 / -1; } }
+.luckgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px 22px; max-width: 1330px; }
+.luckgrid .lt { display: flex; align-items: center; gap: 8px; } .luckgrid .w { font-size: 11px; color: var(--muted); margin-left: auto; }
+.luckgrid .lb { position: relative; height: 7px; border-radius: 4px; background: #ebe8dd; margin: 6px 0 4px; overflow: hidden; }
+.luckgrid .lb::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #888; }
+.luckgrid .lb i { position: absolute; top: 0; bottom: 0; } .luckgrid .lb i.up { background: #e0a51e; } .luckgrid .lb i.dn { background: #6f98cf; }
+.luckgrid .tx { font-size: 12px; color: #555; }
+/* 시작 자리별 승률 */
+.sscroll { overflow-x: auto; } table.sttab { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; width: 100%; max-width: 860px; }
+table.sttab th, table.sttab td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; } table.sttab th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.sttab th:first-child, table.sttab td:first-child { text-align: left; white-space: normal; min-width: 96px; } table.sttab b.v { font-size: 15px; } table.sttab .few b.v { color: #999; font-weight: 600; }
+/* 기간 탭 */
+.ptabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: -2px 0 12px; overflow-x: auto; overflow-y: hidden; }
+.ptabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; background: none; padding: 7px 16px; font-size: 14px; color: var(--muted); white-space: nowrap; } .ptabs button:hover { background: #f6f3ea; }
+.ptabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+.pnav { display: inline-flex; gap: 4px; align-items: center; font-weight: 400; } .pnav button { padding: 3px 9px; } .pnav select { padding: 3px 6px; font-size: 13px; max-width: calc(100vw - 140px); text-overflow: ellipsis; } #rtitle { white-space: nowrap; } .ptabs + h2 { flex-wrap: wrap; }
+/* 패 운 비중 */
+.wbtn { font-size: 12.5px; padding: 4px 10px; margin-left: 8px; } .wbtn.mod { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.wpanel { border: 1px solid var(--line); border-radius: 10px; background: #fbfaf5; padding: 12px 14px; margin: 0 0 14px; max-width: 860px; font-size: 13px; }
+.wpanel .rowx { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; } .wpanel button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wpanel .wscroll { overflow-x: auto; } .wpanel table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.wpanel th { font-size: 11.5px; color: var(--muted); font-weight: 600; text-align: right; padding: 3px 8px; white-space: nowrap; } .wpanel th:first-child, .wpanel td:first-child { text-align: left; }
+.wpanel td { padding: 4px 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; } .wpanel td.in input { vertical-align: middle; margin: 0 0 0 8px; }
+.wpanel input[type=range] { width: 170px; } .wpanel input[type=number] { width: 58px; text-align: right; }
+.wpanel .wmsg { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.6; } .wpanel .wmsg b.warn { color: #b7791f; }
+.luckgrid .rc { font-size: 11px; color: var(--muted); }
+.pos { color: #1f7a3a; font-weight: 700; } .neg { color: #c0392b; font-weight: 700; }
+.bar { display: flex; width: 104px; height: 9px; border-radius: 3px; overflow: hidden; background: #eee; }
+.bar span { display: block; height: 100%; }
+.r1 { background: #e8b23a; } .r2 { background: #9bb0c4; } .r3 { background: #c08a5b; } .r4 { background: #c9c9c9; }
+.cnt { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.legend { display: flex; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
+.empty-big { padding: 40px; text-align: center; color: var(--muted); }
+/* 역만 배지 */
+.ym { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35); white-space: nowrap; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.4); text-decoration: none; }
+.ym:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.ym .x { font-size: 10px; background: rgba(255,255,255,.28); border-radius: 6px; padding: 0 4px; }
+.ym.g0 { background: linear-gradient(135deg, #f7c948, #e8743b 60%, #c0392b); }
+.ym.g1 { background: linear-gradient(135deg, #43cea2, #185a9d); }
+.ym.g2 { background: linear-gradient(135deg, #b06ab3, #4568dc); }
+.ym.g3 { background: linear-gradient(135deg, #f857a6, #ff5858); }
+.ym.g4 { background: linear-gradient(135deg, #56ab2f, #a8e063); }
+.ym.g5 { background: linear-gradient(135deg, #614385, #516395); }
+.ym.x2 { background: linear-gradient(120deg, #ff5f6d, #ffc371, #47e6a0, #3fa7ff, #b36bff, #ff5f6d);
+  background-size: 300% 100%; animation: ymshine 5s linear infinite; }
+@keyframes ymshine { to { background-position: 300% 0; } }
+.ylog { display: flex; flex-direction: column; gap: 10px; }
+.yitem { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(90deg, #fffaf0, #fff 40%); }
+.yitem .who { font-weight: 700; }
+.yitem .meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.yitem .hand { display: flex; gap: 2px; align-items: flex-end; flex-wrap: wrap; }
+.yitem .hand .gap { width: 10px; }
+.yitem .hand .meld { display: flex; gap: 1px; margin-left: 6px; }
+
+/* ================= 아이폰 ================= */
+html, body { min-width: 0 !important; height: auto; } body { -webkit-tap-highlight-color: transparent; font-size: 14px; }
+header { padding: calc(var(--st, 0px) + 6px) calc(var(--sr, 0px) + 10px) 6px calc(var(--sl, 0px) + 10px); gap: 8px; flex-wrap: nowrap; } header h1 { font-size: 16px; white-space: nowrap; margin: 0; }
+button, select { min-height: 38px; } .seg button { min-height: 36px; } input[type=number] { min-height: 36px; font-size: 16px; } select { font-size: 14px; }
+main { padding: 10px calc(var(--sr, 0px) + 10px) calc(var(--sb, 0px) + 20px) calc(var(--sl, 0px) + 10px); }
+.modal .box, #ptEdit .ptb { max-height: 90vh; }
+main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 42px; } .card { padding: 12px; } .legend { line-height: 1.6; }
+#prof .box { width: 100vw; max-width: 980px; max-height: 100vh; height: 100vh; border-radius: 0; } .pfh { padding-top: calc(var(--st, 0px) + 12px); padding-left: calc(var(--sl, 0px) + 14px); padding-right: calc(var(--sr, 0px) + 14px); }
+.pfb { padding-left: calc(var(--sl, 0px) + 14px); padding-right: calc(var(--sr, 0px) + 14px); padding-bottom: calc(var(--sb, 0px) + 24px); -webkit-overflow-scrolling: touch; }
+.opt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header><h1>🏆 랭킹</h1><div class="spacer"></div><button data-nav="/home">홈</button><button data-nav="/table" id="navTable" style="display:none">대국</button><button data-nav="/records">📜 패보</button></header>
+<main>
+  <div class="card">
+    <div class="ptabs" id="ptabs" role="tablist" aria-label="기간"></div>
+    <h2><span id="rtitle">통산 성적</span> <span class="pnav" id="pnav" style="display:none"><button id="pprev" title="이전 (대국이 있는 기간)">◀</button><select id="pkey" aria-label="기간 고르기"></select><button id="pnext" title="다음 (대국이 있는 기간)">▶</button></span> <button class="helpq" onclick="luckHelp()" title="운 지수 설명 보기">?</button></h2>
+    <div class="sum"><span id="sum"></span><button class="wbtn" id="wbtn" aria-expanded="false"></button></div>
+    <div class="opt"><span>기준</span><input type="number" id="minN" min="0" step="1" value="0" inputmode="numeric"><select id="minUnit"><option value="kyokus">국</option><option value="games">대국</option></select><span>이상</span>
+      <input type="checkbox" id="mergeEffort" checked hidden><label class="chk"><input type="checkbox" id="hideHuman"> 나 빼고 보기</label></div>
+    <div class="wpanel" id="wpanel" style="display:none"></div>
+    <div id="box"></div>
+    <div class="legend" id="legend">
+      <span><i class="r1"></i>1위</span><span><i class="r2"></i>2위</span><span><i class="r3"></i>3위</span><span><i class="r4"></i>4위</span>
+      <span>· M리그 규칙으로 끝까지 친 4인 대국만 집계 · pt = (최종점수 − 30,000) ÷ 1,000 + 순위점(+50/+10/−10/−30)</span>
+      <span>· 일·주·월·연은 대국을 <b>시작한</b> 날짜 기준이고, 주는 월요일부터입니다. 프로필과 역만 기록도 고른 기간의 대국만 셉니다</span>
+      <span>· 플레이어를 누르면 프로필(최근 대국 · 역 횟수 · 운)이 열립니다</span>
+      <span>· 화료율·방총률·리치율은 국 단위</span>
+      <span>· 패 운 = 패가 잘 들어왔나, 점수 운 = 운으로 얻거나 잃은 점수(한 대국 평균). 50 = 평균, 누르면 프로필에서 항목별로 볼 수 있습니다 <button class="helpq" onclick="luckHelp()" title="운 지수 설명 보기">?</button></span>
+      <span>· 지금 패 운 비중: <b id="wline"></b></span>
+    </div>
+  </div>
+  <div class="card" id="scard" style="margin-top:14px; display:none">
+    <h2>🪑 시작 자리별 승률</h2>
+    <div class="sum">동1국 때 앉은 자리 기준 · 앉은 사람과 상관없이 모두 합친 성적 · 승률 = 1위로 끝난 비율 (자리 차이가 없다면 25%)</div>
+    <div class="sscroll" id="sbox"></div>
+    <div class="legend" id="snote"></div>
+  </div>
+  <div class="card" id="ycard" style="margin-top:14px; display:none">
+    <h2>🀄 역만 기록</h2>
+    <div class="sum">최근 순 · 배지를 누르면 그 국의 패보가 열립니다</div>
+    <div class="ylog" id="ylog"></div>
+  </div>
+</main>
+<script src="common.js"></script>
+<script>
+let DATA = null;
+let SORT = { key: "pt", asc: false };
+const pct = (x) => (x * 100).toFixed(1) + "%";
+const signed = (x) => `<span class="${x >= 0 ? "pos" : "neg"}">${x >= 0 ? "+" : ""}${x.toFixed(1)}</span>`;
+const COLS = [
+  ["place", "#", "l", (r) => r.place],
+  ["name", "이름", "l", (r) => r.name],
+  ["games", "대국", "", (r) => r.games],
+  ["pt", "총 pt", "", (r) => signed(r.pt)],
+  ["avg_pt", "평균 pt", "", (r) => signed(r.avg_pt)],
+  ["avg_rank", "평균 순위", "", (r) => r.avg_rank.toFixed(2)],
+  ["ranks", "순위 분포", "l", (r) => {
+    const w = r.ranks.map((c) => (c / r.games) * 100);
+    return `<span class="bar">${w.map((x, i) => `<span class="r${i + 1}" style="width:${x}%"></span>`).join("")}</span><span class="cnt">${r.ranks.join("-")}</span>`;
+  }],
+  ["luck", "패 운", "lk gs", null],
+  ["ptluck", "점수 운", "lk", null],
+  ["top_rate", "탑률", "gs", (r) => pct(r.top_rate)],
+  ["rentai", "연대율", "", (r) => pct(r.rentai)],
+  ["last_avoid", "4위 회피", "", (r) => pct(r.last_avoid)],
+  ["avg_score", "평균 점수", "", (r) => r.avg_score.toLocaleString()],
+  ["best", "최고 점수", "", (r) => (r.best ?? 0).toLocaleString()],
+  ["win_rate", "화료율", "", (r) => pct(r.win_rate)],
+  ["dealin_rate", "방총률", "", (r) => pct(r.dealin_rate)],
+  ["riichi_rate", "리치율", "", (r) => pct(r.riichi_rate)],
+  ["avg_win", "평균 화료점", "", (r) => (r.avg_win == null ? "—" : r.avg_win.toLocaleString())],
+  ["yakuman", "역만", "", (r) => r.yakuman.length || ""],
+];
+
+// 좁게 놓으려고 두 줄로 쓰는 머리글, 마우스를 올리면 나오는 설명
+const HEAD2 = { avg_pt: "평균\npt", avg_rank: "평균\n순위", last_avoid: "4위\n회피", avg_score: "평균\n점수", best: "최고\n점수", avg_win: "평균\n화료점" };
+const HEAD_TIP = { get luck() { return `패가 잘 들어왔나 (50 = 평균)\n비중: ${luckWText()}`; }, ptluck: "운으로 얻거나 잃은 점수. 아래 숫자는 한 대국 평균", yakuman: "역만 횟수 (이름 아래 배지)" };
+
+// 역만 배지: 이름마다 고정된 그라데이션, 더블 이상은 무지개
+function ymBadge(e) {
+  const mult = e.yakuman.reduce((a, y) => a + y.mult, 0);
+  const name = e.yakuman.map((y) => y.name).join(" + ");
+  let hsh = 0; for (const ch of name) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const a = h("a", `ym ${mult >= 2 ? "x2" : "g" + (hsh % 6)}`);
+  a.append(h("span", null, "★ " + name));
+  if (mult >= 2) a.append(h("span", "x", `${mult}배 역만`));
+  a.href = `/records#id=${encodeURIComponent(e.record)}&k=${e.kyoku}&s=-1`;
+  a.target = "_blank";
+  a.title = `${e.label} · ${(e.date || "").replace("T", " ").slice(0, 16)} · ${e.tsumo ? "쯔모" : "론"} ${e.points.toLocaleString()}점`;
+  return a;
+}
+// 역만 열은 역만 개수로 정렬
+const sortVal = (r, k) => (k === "yakuman" ? r.yakuman.length : k === "luck" ? (LUCK ? luckIndex(LUCK.rows[r.name]) : null) : k === "ptluck" ? (LUCK && LUCK.rows[r.name] ? LUCK.rows[r.name].points_index : null) : r[k]);
+let LUCK = null, LUCK_ERR = null, LUCK_BUSY = "계산 중…";          // 운은 순위표를 먼저 띄운 뒤 따로 불러온다
+// 작을수록 좋은 지표는 처음 누르면 오름차순
+const ASC_FIRST = new Set(["place", "name", "avg_rank", "dealin_rate"]);
+
+// ---------- 기간 (일·주·월·연·통산) ----------
+const PTABS = [["day", "일간"], ["week", "주간"], ["month", "월간"], ["year", "연간"], ["all", "통산"]];
+let PER = "all", PKEY = null;               // PKEY = 보고 있는 기간 (null 이면 대국이 있는 가장 최근 기간)
+try { const v = localStorage.getItem("mahjong-ai-rank-period"); if (PTABS.some(([k]) => k === v)) PER = v; } catch (e) {}
+const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function periodText(unit, key, rel) {        // rel: '오늘'·'이번 주' 같은 말을 붙인다
+  if (unit === "all" || !key) return "통산";
+  const [Y, M, D] = key.split("-").map(Number), now = new Date(), ago = (n) => isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const tag = (x) => (rel && x ? ` · ${x}` : "");
+  if (unit === "year") return `${Y}년${tag(Y === now.getFullYear() && "올해")}`;
+  if (unit === "month") return `${Y}년 ${M}월${tag(key === ago(0).slice(0, 7) && "이번 달")}`;
+  const d = new Date(Y, M - 1, D);
+  if (unit === "day") return `${Y}년 ${M}월 ${D}일 (${"일월화수목금토"[d.getDay()]})${tag(key === ago(0) ? "오늘" : key === ago(1) && "어제")}`;
+  const e = new Date(Y, M - 1, D + 6), wd = (now.getDay() + 6) % 7;      // 주는 월요일부터
+  return `${Y}년 ${M}월 ${D}일 ~ ${e.getFullYear() !== Y ? e.getFullYear() + "년 " : ""}${e.getMonth() + 1 !== M ? e.getMonth() + 1 + "월 " : ""}${e.getDate()}일${tag(key === ago(wd) ? "이번 주" : key === ago(wd + 7) && "지난주")}`;
+}
+function paintTabs() {
+  const box = $("#ptabs"); box.innerHTML = "";
+  PTABS.forEach(([k, nm]) => { const b = h("button", k === PER ? "on" : "", nm); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", k === PER); b.onclick = () => { if (k !== PER) setPeriod(k, null); }; box.append(b); });
+}
+function setPeriod(unit, key) {
+  PER = unit; PKEY = key;
+  try { localStorage.setItem("mahjong-ai-rank-period", unit); } catch (e) {}
+  paintTabs(); loadMin(); load();
+}
+function paintNav() {                        // 제목과 ◀ 기간 ▶ (대국이 있는 기간만)
+  const L = DATA.periods || [], i = L.findIndex((q) => q.key === DATA.key), s = $("#pkey");
+  $("#rtitle").textContent = DATA.period ? `${PTABS.find(([k]) => k === DATA.period)[1]} 랭킹` : "통산 성적";
+  $("#pnav").style.display = L.length ? "" : "none"; s.innerHTML = "";
+  L.forEach((q) => { const o = h("option", null, `${periodText(DATA.period, q.key, true)} (${q.games}대국)`); o.value = q.key; s.append(o); });
+  if (L.length) s.value = DATA.key;
+  // 고른 글자가 잘리지 않게 폭을 글자에 맞춘다 (최대 폭은 CSS)
+  if (i >= 0) { const c = document.createElement("canvas").getContext("2d"), f = getComputedStyle(s); c.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`; s.style.width = Math.ceil(c.measureText(s.options[i].text).width) + 46 + "px"; }
+  $("#pprev").disabled = i < 0 || i >= L.length - 1; $("#pnext").disabled = i <= 0;
+  s.onchange = () => setPeriod(DATA.period, s.value);
+  $("#pprev").onclick = () => setPeriod(DATA.period, L[i + 1].key); $("#pnext").onclick = () => setPeriod(DATA.period, L[i - 1].key);
+}
+
+function render() {
+  const box = $("#box"), W = luckEff();
+  paintNav();
+  box.innerHTML = "";
+  $("#wline").textContent = luckWText();
+  if (WREFRESH) WREFRESH();
+  if (!DATA.rows.length) {
+    box.append(h("div", "empty-big", "아직 집계할 대국이 없습니다. 새 대국에서 규칙을 'M리그'로 골라 끝까지 치면 여기에 쌓입니다."));
+    $("#sum").textContent = ""; $("#ycard").style.display = $("#scard").style.display = "none"; if (PROF) closeProfile();
+    return;
+  }
+  const minN = Math.max(0, +$("#minN").value || 0), unit = $("#minUnit").value;
+  const base = DATA.rows.filter((r) => !($("#hideHuman").checked && r.human));
+  let rows = base.filter((r) => r[unit] >= minN);
+  // 순위(#)는 기준을 넘은 자리끼리 총 pt 로 다시 매긴다
+  const placeOf = new Map([...rows].sort((a, b) => b.pt - a.pt).map((r, i) => [r.name, i + 1]));
+  rows = rows.map((r) => ({ ...r, place: placeOf.get(r.name) })); PLACE = placeOf;
+  const key = SORT.key === "ranks" ? "avg_rank" : SORT.key;
+  rows = [...rows].sort((a, b) => {
+    const x = sortVal(a, key), y = sortVal(b, key);
+    const c = typeof x === "string" ? x.localeCompare(y) : (x ?? -1e9) - (y ?? -1e9);
+    return SORT.asc ? c : -c;
+  });
+  const cut = base.length - rows.length;
+  $("#sum").textContent = `집계한 대국 ${DATA.games}판 · 순위(#)는 총 pt 기준` +
+    (minN ? ` · 기준 ${minN}${unit === "games" ? "대국" : "국"} 이상${cut ? ` (미달 ${cut}자리 숨김)` : ""}` : "");
+  if (!rows.length) {
+    box.append(h("div", "empty-big", `기준(${minN}${unit === "games" ? "대국" : "국"} 이상)을 넘은 자리가 없습니다. 기준을 낮춰 보세요.`));
+    renderSeats(); renderYakumanLog(); if (PROF) closeProfile();
+    return;
+  }
+  const t = h("table", "rank");
+  const hr = h("tr");
+  for (const [k, label, cls] of COLS) {
+    const th = h("th", `${cls} ${SORT.key === k ? "sorted" + (SORT.asc ? " asc" : "") : ""} ${k === "name" ? "namehead" : ""}`);
+    (HEAD2[k] || label).split("\n").forEach((s, i) => { if (i) th.append(h("br")); th.append(s); });
+    if (HEAD_TIP[k]) th.title = HEAD_TIP[k];
+    th.onclick = () => { SORT = SORT.key === k ? { key: k, asc: !SORT.asc } : { key: k, asc: ASC_FIRST.has(k) }; render(); };
+    hr.append(th);
+  }
+  const thead = h("thead"); thead.append(hr); t.append(thead);
+  const tb = h("tbody");
+  for (const r of rows) {
+    const tr = h("tr", r.human ? "human" : "");
+    tr.onclick = (e) => { if (!e.target.closest("a") && !String(getSelection())) openProfile(r.name); };
+    for (const [k, , cls, fmt] of COLS) {
+      const td = h("td", `${cls} ${k === "place" ? "place" : ""} ${k === "name" ? "name" : ""}`);
+      if (k === "name") {
+        const nb = h("button", "pname", r.name); nb.title = "프로필 보기"; nb.onclick = (e) => { e.stopPropagation(); openProfile(r.name); }; td.append(nb);
+        if (r.variants && r.variants.length) {        // 합쳐진 effort 설정별 대국 수
+          const lab = (v) => v.name === r.name ? "표기 없음" : (v.name.startsWith(r.name) ? v.name.slice(r.name.length).trim().replace(/^[(\[]|[)\]]$/g, "") : v.name);
+          td.append(h("div", "vars", r.variants.map((v) => `${lab(v)} ${v.games}`).join(" · ")));
+        }
+        if (r.yakuman.length) { const ys = h("div", "yms"); r.yakuman.forEach((e) => ys.append(ymBadge(e))); td.append(ys); }
+      }
+      else if (k === "luck" || k === "ptluck") {
+        const o = LUCK && LUCK.rows[r.name];
+        if (o) {
+          td.classList.add("luck"); td.append(luckPill(k === "luck" ? luckIndex(o, W) : o.points_index), h("span", "more", "›"));
+          if (k === "ptluck" && o.points != null) { const v = o.points / r.games; td.append(h("span", "pv " + (v >= 0 ? "ptup" : "ptdn"), signPt(v))); }
+          td.title = (k === "luck" ? `비중: ${luckWText()}\n` : "") + "누르면 프로필에서 배패·쯔모·도라·승부처 운을 봅니다";
+          td.onclick = (e) => { e.stopPropagation(); openProfile(r.name, "luck"); };
+        } else td.textContent = LUCK_ERR ? "—" : LUCK_BUSY;
+      }
+      else td.innerHTML = fmt(r);
+      tr.append(td);
+    }
+    tb.append(tr);
+  }
+  t.append(tb);
+  box.append(t);
+  renderSeats();
+  renderYakumanLog();
+  if (PROF) paintProfile();
+}
+
+// ---------- 프로필 ----------
+// 이름을 누르면 뜨는 창: 요약 · 최근 대국 · 역 횟수 · 운 상세
+let PROF = null, PROF_N = 5, PLACE = new Map();   // PROF = 열려 있는 이름, PLACE = 지금 기준으로 매긴 순위
+try { if (localStorage.getItem("mahjong-ai-prof-n") === "10") PROF_N = 10; } catch (e) {}
+// 역 이름 전부 (판수 순). 아직 못 해 본 역을 보여 줄 때 쓴다
+const YAKU_ALL = ["리치", "일발", "멘젠쯔모", "핑후", "탕야오", "이페코", "역패 백", "역패 발", "역패 중", "장풍패", "자풍패", "해저로월", "하저로어", "영상개화", "창깡",
+  "더블 리치", "치또이쯔", "삼색동순", "일기통관", "찬타", "또이또이", "산안커", "삼색동각", "산깡쯔", "혼노두", "소삼원", "혼일색", "준찬타", "량페코", "청일색"];
+const YAKUMAN_ALL = ["국사무쌍", "스안커", "대삼원", "소사희", "대사희", "자일색", "녹일색", "청노두", "구련보등", "스깡쯔", "천화", "지화"];
+function yakuRows(list) {                     // 장풍 동·남, 자풍 동·남·서·북은 한 줄로 묶고 내역은 설명에
+  const m = new Map();
+  for (const y of list) {
+    const w = /^(장풍|자풍) (.)$/.exec(y.name), k = w ? w[1] + "패" : y.name, o = m.get(k) || { name: k, count: 0, sub: [] };
+    o.count += y.count; if (w) o.sub.push(`${w[2]} ${y.count}`); m.set(k, o);
+  }
+  const ord = (n) => { const i = [...YAKU_ALL, ...YAKUMAN_ALL].indexOf(n); return i < 0 ? 99 : i; };
+  return [...m.values()].sort((a, b) => b.count - a.count || ord(a.name) - ord(b.name));
+}
+function luckGrid(r, o) {                     // 패 운 네 항목 + 점수 운
+  const W = luckEff(), g = h("div", "luckgrid");
+  for (const it of ["deal", "draw", "dora", "clutch"]) {
+    const c = h("div", "li"), v = o[it].score, bar = h("div", "lb"), i = h("i");
+    const top = h("div", "lt"), wt = h("span", "w", `비중 ${W ? pctW(W[it]) : "0%"}`);
+    if (LUCK_CFG.mode === "var" && W) wt.title = `목표 분산 기여도 ${pctW(luckNorm(LUCK_CFG.w)[it])} → 실제로 곱하는 비중 ${pctW(W[it])}`;
+    top.append(h("b", null, LUCK_KO[it]), luckPill(v));
+    if (it === "clutch" && r.riichi != null) { const rc = h("span", "rc", `리치 ${r.riichi}회`); rc.title = "승부처 운은 리치한 국에서만 재므로, 리치가 적을수록 우연에 더 크게 흔들립니다"; top.append(rc); }
+    top.append(wt);
+    if (v != null) { i.style.left = Math.min(50, v) + "%"; i.style.width = Math.abs(v - 50) + "%"; i.className = v >= 50 ? "up" : "dn"; }
+    bar.append(i); c.append(top, bar, h("div", "tx", luckText(it, o[it]))); g.append(c);
+  }
+  const pc = h("div", "li"), pt = h("div", "lt"); pt.append(h("b", null, "점수 운"), luckPill(o.points_index)); pc.append(pt, pointCard(o, r.games)); g.append(pc);
+  return g;
+}
+const RKC = ["#e8b23a", "#9bb0c4", "#c98f5c", "#c9c9c9"];
+const gameUrl = (id, k) => `/records#id=${encodeURIComponent(id)}&k=${k || 0}&s=-1`;
+function rankChart(games) {                   // 왼쪽이 오래된 대국, 오른쪽이 최신
+  const L = [...games].reverse(), w = 320, H = 150, x0 = 34, x1 = w - 18, y = (r) => 18 + (r - 1) * 36, x = (i) => L.length < 2 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (L.length - 1);
+  const NS = "http://www.w3.org/2000/svg", el = (t, a, tx) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (tx != null) e.textContent = tx; return e; };
+  const s = el("svg", { viewBox: `0 0 ${w} ${H}`, role: "img", "aria-label": `최근 ${L.length}대국 순위: ${L.map((g) => g.rank + "위").join(", ")}` });
+  for (let r = 1; r <= 4; r++) s.append(el("line", { x1: x0 - 12, x2: w - 4, y1: y(r), y2: y(r), stroke: "#e6e2d8" }), el("text", { x: 0, y: y(r) + 4, "font-size": 11, fill: "#6d6a63" }, r + "위"));
+  s.append(el("polyline", { points: L.map((g, i) => `${x(i)},${y(g.rank)}`).join(" "), fill: "none", stroke: "#8a867c", "stroke-width": 2, "stroke-linejoin": "round" }));
+  L.forEach((g, i) => {
+    const a = el("a", { href: gameUrl(g.id), target: "_blank" });
+    a.append(el("circle", { cx: x(i), cy: y(g.rank), r: 15, fill: "transparent" }), el("circle", { cx: x(i), cy: y(g.rank), r: 10, fill: RKC[g.rank - 1], stroke: "#fff", "stroke-width": 2 }),
+      el("text", { x: x(i), y: y(g.rank) + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#1d1d1b" }, g.rank), el("title", {}, `${(g.date || "").replace("T", " ").slice(0, 16)} · ${g.rank}위 · ${g.score.toLocaleString()}점 · ${g.pt >= 0 ? "+" : ""}${g.pt.toFixed(1)}pt`));
+    s.append(a);
+  });
+  s.append(el("text", { x: x0 - 12, y: H - 2, "font-size": 10.5, fill: "#6d6a63" }, "← 예전"), el("text", { x: w - 4, y: H - 2, "font-size": 10.5, fill: "#6d6a63", "text-anchor": "end" }, "최신"));
+  return s;
+}
+function openProfile(name, at) {
+  closeProfile();
+  const m = h("div", "modal show"), b = h("div", "box"); m.id = "prof"; m._back = document.activeElement;
+  b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", name + " 프로필");
+  m.append(b); m.onclick = (e) => { if (e.target === m) closeProfile(); };
+  document.body.append(m); PROF = name; paintProfile();
+  const x = b.querySelector(".pfx"); if (x) x.focus({ preventScroll: true });
+  if (at) { const t = b.querySelector("#pf-" + at), bd = b.querySelector(".pfb"); if (t) bd.scrollTop = t.offsetTop - bd.offsetTop - 8; }
+}
+function closeProfile() { const m = document.getElementById("prof"); PROF = null; if (m) { m.remove(); if (m._back && m._back.isConnected) m._back.focus({ preventScroll: true }); } }
+addEventListener("keydown", (e) => { if (e.key === "Escape" && PROF && !document.getElementById("luckHelp")) closeProfile(); });
+function paintProfile() {
+  const b = document.querySelector("#prof .box"), r = DATA && DATA.rows.find((q) => q.name === PROF);
+  if (!b) return;
+  if (!r) return closeProfile();              // effort 합치기를 바꿔 이름이 없어졌을 때
+  const keep = b.querySelector(".pfb") ? b.querySelector(".pfb").scrollTop : 0, hadFocus = b.contains(document.activeElement);
+  b.innerHTML = "";
+  const hd = h("div", "pfh"), t = h("div", "t"), x = h("button", "pfx", "닫기"); x.onclick = closeProfile;
+  t.append(h("h3", null, r.name), h("div", "s", `${periodText(DATA.period || "all", DATA.key)}${PLACE.has(r.name) ? ` ${PLACE.get(r.name)}위` : ""} · ${r.games}대국 ${r.kyokus}국` + (r.last_played ? ` · 마지막 대국 ${r.last_played.slice(0, 10)}` : "")));
+  if (r.variants.length) t.append(h("div", "s", "설정별 대국: " + r.variants.map((v) => `${v.name} ${v.games}`).join(" · ")));
+  if (r.yakuman.length) { const ys = h("div", "yms"); r.yakuman.forEach((e) => ys.append(ymBadge(e))); t.append(ys); }
+  hd.append(t, x);
+  const bd = h("div", "pfb"), k = h("div", "pfk"), sg = (v) => (v >= 0 ? "+" : "") + v.toFixed(1);
+  const tile = (n, v, cls, tip) => { const d = h("div"); d.append(h("div", "k", n), h("div", "v " + (cls || ""), v)); if (tip) d.title = tip; k.append(d); };
+  tile("총 pt", sg(r.pt), r.pt >= 0 ? "pos" : "neg"); tile("평균 순위", r.avg_rank.toFixed(2), "", `1~4위 ${r.ranks.join("-")}`); tile("1-2-3-4위", r.ranks.join("-"));
+  tile("화료율", pct(r.win_rate)); tile("방총률", pct(r.dealin_rate)); tile("리치율", pct(r.riichi_rate)); tile("평균 화료점", r.avg_win == null ? "—" : r.avg_win.toLocaleString());
+  bd.append(k);
+
+  // 최근 대국
+  const L = r.recent.slice(0, PROF_N), h1 = h("h4", null, "최근 대국"), seg = h("span", "seg");
+  if (L.length) { const s = L.reduce((a, g) => a + g.pt, 0); h1.append(h("span", "n", `${L.length}대국 평균 ${(L.reduce((a, g) => a + g.rank, 0) / L.length).toFixed(2)}위 · 합계 ${sg(s)}pt`)); }
+  [5, 10].forEach((n) => { const q = h("button", PROF_N === n ? "on" : "", `${n}대국`); q.setAttribute("aria-pressed", PROF_N === n); q.onclick = () => { PROF_N = n; try { localStorage.setItem("mahjong-ai-prof-n", n); } catch (e) {} paintProfile(); }; seg.append(q); });
+  h1.append(seg);
+  const rw = h("div", "pfr"), ls = h("div");
+  L.forEach((g) => {
+    const a = h("a", "g"); a.href = gameUrl(g.id); a.target = "_blank"; a.title = "누르면 이 대국의 패보가 열립니다";
+    const bg = h("span", "rk", String(g.rank)); bg.style.background = RKC[g.rank - 1];
+    a.append(bg, h("span", "d", (g.date || "").slice(2, 16).replace("T", " ").replace(/-/g, ".")), h("span", "r", g.score.toLocaleString()), h("span", "r " + (g.pt >= 0 ? "pos" : "neg"), sg(g.pt)),
+      h("span", "o", g.field.filter((o) => !o.me).map((o) => `${o.rank}위 ${o.name}`).join(" · ")));
+    ls.append(a);
+  });
+  rw.append(rankChart(L), ls); bd.append(h1, rw);
+
+  // 시작 자리
+  const h4 = h("h4", null, "시작 자리별 성적"); h4.id = "pf-seat"; h4.append(h("span", "n", "동1국 때 앉은 자리 · 승률 = 1위 비율"));
+  const sw = h("div", "sscroll"); sw.append(seatTable(r.seats)); bd.append(h4, sw);
+
+  // 역
+  const ys = yakuRows(r.yaku), h2 = h("h4", null, "역 횟수"); h2.append(h("span", "n", `화료 ${r.wins}번 (쯔모 ${r.tsumo} · 론 ${r.wins - r.tsumo}) · %는 화료 중 그 역이 붙은 비율`)); bd.append(h2);
+  if (ys.length) {
+    const box = h("div", "yk"), mx = ys[0].count;
+    ys.forEach((y) => { const d = h("div", "y"), bar = h("span", "b"), i = h("i"); i.style.width = (100 * y.count) / mx + "%"; bar.append(i); if (y.sub.length) d.title = y.sub.join(" · "); d.append(h("span", null, y.name), bar, h("span", "c", `${y.count}`), h("span", "p", `${((100 * y.count) / r.wins).toFixed(y.count / r.wins < 0.0995 ? 1 : 0)}%`)); box.append(d); });
+    bd.append(box);
+  } else bd.append(h("div", "pfn", "아직 화료가 없습니다."));
+  const note = h("div", "pfn"), line = (a, c) => { const d = h("div"); d.append(h("b", null, a), " ", c); note.append(d); };
+  const dr = ["도라", "적도라", "뒷도라"].filter((n) => r.dora[n]).map((n) => `${n} ${r.dora[n].tiles}장 (화료 ${r.dora[n].wins}번)`); if (dr.length) line("도라", dr.join(" · "));
+  if (r.best_win) { const w = r.best_win, a = h("a", null, `${w.points.toLocaleString()}점 — ${w.yaku.map(([n, c]) => (/도라$/.test(n) && c > 1 ? `${n} ${c}` : n)).join(", ")} (${w.tsumo ? "쯔모" : "론"}, ${w.label})`); a.href = gameUrl(w.record, w.kyoku); a.target = "_blank"; line("최고 화료", a); }
+  const got = new Set(ys.map((y) => y.name)), none = YAKU_ALL.filter((n) => !got.has(n)); if (none.length && ys.length) line(`아직 없는 역 ${none.length}가지`, none.join(", "));
+  bd.append(note);
+
+  // 운
+  const o = LUCK && LUCK.rows[r.name], h3 = h("h4", null, "운"); h3.id = "pf-luck"; h3.append(helpBtn());
+  if (o) { const s = h("span", "n"); s.append("패 운 ", luckPill(luckIndex(o, luckEff())), ` (비중 ${luckWText()}) · 점수 운 `, luckPill(o.points_index), " · 50 = 평균"); h3.append(s); const lb = h("div", "luckbox"); lb.append(luckGrid(r, o)); bd.append(h3, lb); }
+  else bd.append(h3, h("div", "pfn", LUCK_ERR ? "운 계산에 실패했습니다: " + LUCK_ERR : LUCK_BUSY));
+  b.append(hd, bd); bd.scrollTop = keep; if (hadFocus && !b.contains(document.activeElement)) x.focus({ preventScroll: true });
+}
+
+// ---------- 시작 자리별 승률 ----------
+const SEAT_NM = ["동가 (기가)", "남가", "서가", "북가"];
+const seatAvg = (s) => s.ranks.reduce((a, c, i) => a + c * (i + 1), 0) / s.games;
+// 자리 네 줄짜리 성적표 (랭킹 화면 = 모두의 대국, 프로필 = 그 사람의 대국). 5대국 미만은 흐리게
+function seatTable(seats) {
+  const st = h("table", "sttab"), sh = h("tr"); ["", "대국", "승률", "연대율", "4위율", "평균 순위", "평균 pt", "순위 분포"].forEach((x) => sh.append(h("th", null, x))); st.append(sh);
+  seats.forEach((s, i) => {
+    const n = s.games, tr = h("tr", n && n < 5 ? "few" : ""), c = (x) => tr.append(typeof x === "string" ? h("td", null, x) : x); st.append(tr);
+    c(SEAT_NM[i]); c(String(n));
+    if (!n) { for (let q = 0; q < 6; q++) c("—"); return; }
+    const w = h("td"); w.append(h("b", "v", pct(s.ranks[0] / n))); c(w); c(pct((s.ranks[0] + s.ranks[1]) / n)); c(pct(s.ranks[3] / n)); c(seatAvg(s).toFixed(2));
+    const p = s.pt / n; c(h("td", p >= 0 ? "pos" : "neg", (p >= 0 ? "+" : "") + p.toFixed(1)));
+    const d = h("td"), bar = h("span", "bar"); bar.style.margin = "0 auto";
+    s.ranks.forEach((k, q) => { const e = h("span", "r" + (q + 1)); e.style.width = (100 * k) / n + "%"; bar.append(e); }); d.append(bar, h("span", "cnt", s.ranks.join("-"))); c(d);
+  });
+  return st;
+}
+function renderSeats() {
+  const S = DATA.seats, ok = S && S[0].games; $("#scard").style.display = ok ? "" : "none"; if (!ok) return;
+  $("#sbox").replaceChildren(seatTable(S));
+  // 표본 오차: 승률 25% 일 때 95% 범위
+  const n = S[0].games, er = Math.round(196 * Math.sqrt(0.1875 / n));
+  $("#snote").textContent = (n < 20 ? `아직 ${n}대국뿐이라 대부분 우연입니다. ` : `${n}대국이면 실력·자리 차이가 전혀 없어도 승률이 25% ± ${er}%p쯤 흔들립니다. `)
+    + "'기가 고정'으로 친 대국이 많으면 자리보다 그 자리에 늘 앉은 사람의 실력이 더 크게 나타납니다. 개인의 자리별 성적은 플레이어를 눌러 프로필에서 볼 수 있습니다.";
+}
+
+function renderYakumanLog() {
+  const list = (DATA.yakuman || []).filter((e) => !($("#hideHuman").checked && e.who.startsWith("👤")));
+  $("#ycard").style.display = list.length ? "" : "none";
+  const box = $("#ylog"); box.innerHTML = "";
+  for (const e of list) {
+    const it = h("div", "yitem");
+    const left = h("div");
+    left.append(ymBadge(e));
+    const who = h("div", "who", e.who); who.style.marginTop = "6px";
+    left.append(who, h("div", "meta", `${e.label} · ${(e.date || "").replace("T", " ").slice(0, 16)}`),
+      h("div", "meta", `${e.tsumo ? "쯔모" : "론"} ${e.points.toLocaleString()}점`));
+    const hand = h("div", "hand");
+    e.hand.forEach((t) => hand.append(tileEl(t, "sm")));
+    if (e.win_tile) { hand.append(h("span", "gap")); hand.append(tileEl(e.win_tile, "sm", "hl")); }
+    for (const m of e.melds || []) hand.append(meldEl(m, "xs", { label: false }));
+    it.append(left, hand);
+    box.append(it);
+  }
+}
+
+// ---------- 패 운 비중 패널 ----------
+let WREFRESH = null;             // 패널이 열려 있으면 숫자만 새로 (끌고 있는 슬라이더를 다시 만들지 않게)
+function setLuckCfg(c) { LUCK_CFG = c; saveLuckCfg(); paintWBtn(); if (DATA) render(); else if (WREFRESH) WREFRESH(); }
+function paintWBtn() {
+  const b = $("#wbtn"), pr = LUCK_PRESETS.find((x) => sameW(x.w, LUCK_CFG.w)), open = !!WREFRESH;
+  b.textContent = `⚖ 패 운 비중: ${pr ? pr.name : "직접 조정"}${LUCK_CFG.mode === "var" ? " · 분산 목표" : ""} ${open ? "▴" : "▾"}`;
+  b.classList.toggle("mod", !luckIsDefault()); b.setAttribute("aria-expanded", open);
+}
+function buildWPanel() {
+  const box = $("#wpanel"); box.innerHTML = "";
+  const r1 = h("div", "rowx"), pb = LUCK_PRESETS.map((x) => {
+    const b = h("button", null, `${x.name} (${LUCK_ITEMS.map((k) => x.w[k]).join("/")})`);
+    b.onclick = () => setLuckCfg({ w: { ...x.w }, mode: LUCK_CFG.mode }); r1.append(b); return b;
+  });
+  const rs = h("button", null, "↺ 기본값 복원"); rs.title = "기존 (30/40/20/10) + 선형 가중치 모드로"; rs.onclick = () => setLuckCfg(luckDefault()); r1.append(rs);
+  const r2 = h("div", "rowx"), seg = h("span", "seg"), mb = [["linear", "선형 가중치", "입력한 비율을 그대로 곱합니다"], ["var", "분산 목표", "입력한 비율이 실제 기여도가 되도록 제곱근으로 바꿔 곱합니다 (w ∝ √v)"]].map(([m, nm, tip]) => {
+    const b = h("button", null, nm); b.title = tip; b.onclick = () => setLuckCfg({ w: { ...LUCK_CFG.w }, mode: m }); seg.append(b); return [m, b];
+  });
+  const mt = h("span", "hint"); r2.append(h("span", null, "모드"), seg, mt);
+  const wrap = h("div", "wscroll"), t = h("table"), hr = h("tr"), h0 = h("th");
+  const heads = [["항목"], [""], ["적용 비중 w", "실제로 z 점수에 곱하는 값 (합 100%)"], ["이론 기여도", "w² ÷ Σw² — 항목끼리 무관하다고 본 값"], ["실측 기여도", "집계한 대국에서 잰 항목 간 상관까지 넣은 값"]].map(([x, tip], i) => { const e = i ? h("th", null, x) : h0; if (!i) e.textContent = x; if (tip) e.title = tip; hr.append(e); return e; });
+  t.append(hr);
+  const rows = LUCK_ITEMS.map((k) => {
+    const tr = h("tr"), inn = h("td", "in"), sl = h("input"), nu = h("input"), a = h("td"), b = h("td"), c = h("td");
+    sl.type = "range"; nu.type = "number"; for (const e of [sl, nu]) { e.min = 0; e.max = 100; e.step = 1; e.setAttribute("aria-label", LUCK_KO[k] + " 비중"); }
+    const put = (v) => setLuckCfg({ w: { ...LUCK_CFG.w, [k]: Math.min(100, Math.max(0, Math.round(+v || 0))) }, mode: LUCK_CFG.mode });
+    sl.oninput = () => put(sl.value); nu.oninput = () => put(nu.value); nu.onblur = () => (nu.value = LUCK_CFG.w[k]);
+    inn.append(sl, nu); tr.append(h("td", null, LUCK_KO[k]), inn, a, b, c); t.append(tr);
+    return { k, sl, nu, a, b, c };
+  });
+  wrap.append(t);
+  const msg = h("div", "wmsg"); box.append(r1, r2, wrap, msg);
+  WREFRESH = () => {
+    const sum = LUCK_ITEMS.reduce((s, k) => s + LUCK_CFG.w[k], 0), w = luckEff(), n = luckNorm(LUCK_CFG.w), th = luckShare(w);
+    const C = LUCK && LUCK.corr, enough = C && C.n >= 40, me = enough ? luckShare(w, C.m) : null, v = LUCK_CFG.mode === "var";
+    pb.forEach((b, i) => b.classList.toggle("on", sameW(LUCK_PRESETS[i].w, LUCK_CFG.w))); mb.forEach(([m, b]) => b.classList.toggle("on", m === LUCK_CFG.mode)); rs.disabled = luckIsDefault();
+    mt.textContent = v ? "입력 = 목표 분산 기여도" : "입력 = 표기 가중치"; heads[1].textContent = v ? "입력 (목표 기여도 v)" : "입력 (표기 가중치 w)";
+    rows.forEach((r) => {
+      r.sl.value = LUCK_CFG.w[r.k]; if (document.activeElement !== r.nu) r.nu.value = LUCK_CFG.w[r.k];
+      r.a.textContent = w ? pctW(w[r.k]) : "—"; r.b.textContent = th ? pctW(th[r.k]) : "—"; r.c.textContent = me ? pctW(me[r.k]) : "—";
+    });
+    msg.innerHTML = "";
+    const line = (x, warn) => { const d = h("div"); d.append(warn ? h("b", "warn", x) : x); msg.append(d); };
+    if (!sum) line("⚠ 비중이 모두 0이라 패 운을 계산할 수 없습니다.", true);
+    else if (sum !== 100) line(`⚠ 입력한 합이 ${sum}%입니다. 합이 100%가 되게 ${LUCK_ITEMS.map((k) => pctW(n[k])).join(" : ")} 로 맞춰 계산합니다.`, true);
+    if (enough) {
+      const pr = LUCK_ITEMS.flatMap((a, i) => LUCK_ITEMS.slice(i + 1).map((b) => [a, b, C.m[a][b]])), s2 = (k) => LUCK_KO[k].replace(" 운", "");
+      line(`실측 기여도는 기간과 상관없이 ${C.n}자리(대국 × 4)의 항목 간 상관으로 계산했습니다: ${pr.map(([a, b, x]) => `${s2(a)}·${s2(b)} ${x.toFixed(2)}`).join(", ")}. 표본 오차가 ±${(1 / Math.sqrt(C.n)).toFixed(2)}쯤이라, 이보다 작은 상관은 0과 구별되지 않습니다.`);
+      if (me && LUCK_ITEMS.some((k) => me[k] < 0)) line("실측 기여도가 음수인 항목은 다른 항목과 반대로 움직여 전체 흔들림을 줄였다는 뜻입니다. 대국이 적을 때 우연히 나올 수 있습니다.");
+    } else line(C ? `실측 기여도는 10대국(40자리)부터 나옵니다 (지금 ${C.n}자리).` : LUCK_ERR ? "운 계산에 실패해 실측 기여도를 낼 수 없습니다." : "실측 기여도 계산 중…");
+    line("비중은 이 브라우저에 저장되고 패보 화면의 ‘운’ 탭에도 똑같이 적용됩니다. 점수 운과 항목별 점수는 비중과 무관합니다.");
+  };
+  WREFRESH();
+}
+$("#wbtn").onclick = () => { const box = $("#wpanel"), open = !WREFRESH; if (open) buildWPanel(); else WREFRESH = null; box.style.display = open ? "" : "none"; paintWBtn(); };
+addEventListener("storage", (e) => { if (e.key === LUCK_CFG_KEY) { LUCK_CFG = loadLuckCfg(); paintWBtn(); if (DATA) render(); } });      // 다른 창에서 바꿨을 때
+paintWBtn();
+
+$("#hideHuman").onchange = () => { try { localStorage.setItem("mahjong-ai-rank-hide-human", $("#hideHuman").checked ? "1" : "0"); } catch (e) {} render(); };
+try { $("#hideHuman").checked = localStorage.getItem("mahjong-ai-rank-hide-human") === "1"; } catch (e) {}
+// '기준 N국 이상' 은 탭마다 따로 기억한다 (통산 기준을 하루 랭킹에 쓰면 다 숨겨지므로)
+const minKey = () => "mahjong-ai-rank-min" + (PER === "all" ? "" : "-" + PER);
+function loadMin() {
+  let m = null; try { m = JSON.parse(localStorage.getItem(minKey()) || "null"); } catch (e) {}
+  $("#minN").value = m ? m.n : 0; $("#minUnit").value = m ? m.unit : "kyokus";
+}
+const saveMin = () => { try { localStorage.setItem(minKey(), JSON.stringify({ n: +$("#minN").value || 0, unit: $("#minUnit").value })); } catch (e) {} if (DATA) render(); };
+$("#minN").oninput = saveMin;
+$("#minUnit").onchange = saveMin;
+const CACHE = new Map();                    // 이 창에서 이미 본 기간은 다시 묻지 않는다 (새로고침하면 새로 읽음)
+async function load() {
+  const merge = $("#mergeEffort").checked, per = PER, mine = (load.n = (load.n || 0) + 1);       // 탭을 빨리 바꾸면 늦게 온 앞의 답은 버린다
+  const q = (key) => `merge_effort=${merge}` + (per === "all" ? "" : `&period=${per}` + (key ? `&key=${key}` : ""));
+  let c = CACHE.get(q(PKEY));
+  if (!c) {
+    try { c = { data: await api("/api/stats/mleague?" + q(PKEY)), luck: null }; } catch (e) { if (mine === load.n) $("#box").textContent = "불러오기 실패: " + e.message; return; }
+    CACHE.set(q(PKEY), c); if (c.data.key) CACHE.set(q(c.data.key), c);
+    if (mine !== load.n) return;
+  }
+  DATA = c.data; PKEY = DATA.key || null; LUCK = c.luck; LUCK_ERR = null; LUCK_BUSY = "계산 중…"; render();
+  if (LUCK || !DATA.rows.length) return;
+  try {
+    for (;;) {
+      const d = await api("/api/stats/luck?" + q(PKEY));
+      if (mine !== load.n) return;
+      if (!d.pending) { LUCK = c.luck = d; break; }
+      LUCK_BUSY = `계산 중 ${d.total - d.pending}/${d.total}`; render();
+    }
+  } catch (e) { if (mine !== load.n) return; LUCK_ERR = e.message; }
+  render();
+}
+try { $("#mergeEffort").checked = localStorage.getItem("mahjong-ai-rank-merge-effort") !== "0"; } catch (e) {}
+$("#mergeEffort").onchange = () => { try { localStorage.setItem("mahjong-ai-rank-merge-effort", $("#mergeEffort").checked ? "1" : "0"); } catch (e) {} load(); };
+paintTabs(); loadMin(); load();
+document.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = () => MJ.go(b.dataset.nav)));
+api("/api/game").then((g) => { if (g && !g.over) $("#navTable").style.display = ""; }).catch(() => {});
+</script>
+</body>
+</html>

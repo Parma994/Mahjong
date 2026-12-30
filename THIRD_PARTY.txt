@@ -1,0 +1,4 @@
+이 앱에 들어 있는 공개 소프트웨어
+- Pyodide 0.27.7 (pyodide/) — Mozilla Public License 2.0 — https://github.com/pyodide/pyodide
+- Python 3.12 표준 라이브러리 (pyodide/python_stdlib.zip) — Python Software Foundation License
+- mahjong 2.3.0 (engine.zip 안) — MIT License, Copyright (c) Alexey Lisikhin — https://github.com/MahjongRepository/mahjong

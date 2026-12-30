@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>마작 AI · 패보</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="mobile.js"></script>
+<link rel="stylesheet" href="common.css">
+<style>
+#t6modal .box { overflow: auto; }
+.t6v { font-weight: 700; padding: 5px 9px; border-radius: 8px; margin: 4px 0; background: #e8f4ea; color: #1f5a3a; }
+.t6v.partial { background: #fff4d6; color: #6b4e00; } .t6v.poor, .t6v.none { background: #fbe6e2; color: #a02a1a; }
+.t6f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+.t6f code { background: #f7f5f0; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; overflow-wrap: anywhere; }
+.t6d { font-size: 12.5px; line-height: 1.55; }
+.rtitle { flex-wrap: wrap; row-gap: 6px; }
+.rtitle button, .rtitle span { white-space: nowrap; }
+main { grid-template-columns: 260px minmax(0, 1.5fr) minmax(340px, 1fr); }
+.list { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - var(--rtop, 60px) - 72px); overflow: auto; }
+.rec { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; background: #fff; }
+.rec:hover { border-color: #b8b2a3; }
+.rec.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.rec .d { font-weight: 700; display: flex; align-items: center; }
+.rec .del { margin-left: auto; border: 0; background: none; padding: 1px 5px; font-size: 13px; color: #aaa; border-radius: 6px; } .rec .del:hover, .rec .del:focus-visible { color: #c0392b; background: #fbeae7; }
+.rec .dead { color: #8a6d3b; font-weight: 700; font-size: 11px; }
+#listTop button { width: 100%; margin-bottom: 8px; font-size: 12.5px; } #listTop .undo { display: flex; align-items: center; gap: 8px; background: #fff6e0; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; font-size: 12.5px; } #listTop .undo span { flex: 1; } #listTop .undo button { width: auto; margin: 0; }
+.rec .m { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.rec .live { color: var(--accent); font-weight: 700; font-size: 11px; }
+
+.ktabs { display: flex; gap: 6px; align-items: center; }
+.ktabs .ksel { flex: 1; min-width: 0; max-width: 520px; font-size: 13px; padding: 4px 6px; }
+.ctrl { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.ctrl input[type=range] { flex: 1; min-width: 200px; }
+.ctrl .pos { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 70px; text-align: right; }
+
+.seat { grid-template-columns: 150px minmax(0, 1fr) auto; }
+.seat.act { box-shadow: 0 0 0 3px var(--accent) inset; }
+.seat .score { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.seat .kind { font-size: 11.5px; color: var(--muted); }
+.seat .mid { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.seat .hand { display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
+.seat .hand .gap { width: 8px; }
+.river6 { display: flex; flex-direction: column; gap: 3px; }
+.river6 .rrow { display: flex; gap: 2px; align-items: center; }
+
+/* ---------- 실제 탁처럼 사방 배치 ---------- */
+.board-wrap { display: flex; justify-content: center; overflow: hidden; }
+.board { --B: calc(660px * var(--ts)); --C: calc(164px * var(--ts)); --D: calc(58px * var(--ts));
+  position: relative; width: var(--B); height: var(--B); flex: none;
+  background: var(--felt); border-radius: 14px; }
+.bside { position: absolute; inset: 0; pointer-events: none; }
+.bside > * { pointer-events: auto; }
+.bside.p1 { transform: rotate(-90deg); } .bside.p2 { transform: rotate(180deg); } .bside.p3 { transform: rotate(90deg); }
+.bside .briver { position: absolute; top: calc(50% + var(--C) / 2 + 6px); left: calc(50% - var(--C) / 2);
+  display: flex; flex-direction: column; gap: 3px; }
+.bside .briver .rrow { display: flex; gap: 2px; align-items: center; height: calc(34px * var(--ts)); }
+.bside .bhand { position: absolute; bottom: 6px; left: var(--D); right: var(--D);
+  display: flex; align-items: flex-end; justify-content: center; gap: 12px; }
+.bside .bhand .hand { display: flex; gap: 2px; align-items: flex-end; }
+.bside .bhand .hand .gap { width: 8px; }
+.bside .bmelds { display: flex; gap: 6px; align-items: flex-end; }
+.bside .bmelds .meld { cursor: default; padding: 0; }
+.bside .plate { position: absolute; left: calc(34px * var(--ts) + 48px); right: calc(34px * var(--ts) + 48px); bottom: calc(34px * var(--ts) + 14px);
+  display: flex; justify-content: center; }
+.bside .plate > span { background: rgba(255,255,255,.93); border-radius: 8px; padding: 2px 9px; font-size: 12px;
+  display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.bside .plate .m { color: var(--muted); }
+/* 텐파이 대기: 패 밑 숫자 = 산에 남은 장수 */
+.bside .plate { gap: 6px; }
+.wchip { display: inline-flex; gap: 6px; align-items: center; align-self: flex-start; white-space: nowrap; background: #fff4cf; border: 1px solid #e3b341; color: #4a3a10; border-radius: 8px; padding: 2px 8px; font-size: 12px; }
+.bside .plate > .wchip { background: #fff4cf; padding: 1px 8px; } .wchip.furi, .bside .plate > .wchip.furi { background: #f0ece2; border-color: #b9ad90; }
+.wchip .wts { display: inline-flex; gap: 5px; } .wchip .wt { display: inline-flex; align-items: center; gap: 2px; } .wchip .wt i { font-style: normal; font-weight: 700; font-size: 12px; }
+.wchip .wt.none { opacity: .45; } .wchip .ws { font-weight: 700; } .wchip .ws.zero { color: #c0392b; } .wchip .wf { color: #c0392b; font-weight: 700; } .bside .wchip.many .wts { zoom: .72; }
+/* 목록 보기: 길면 칸 안에서 줄을 바꾼다 */
+.seat .wchip { flex-wrap: wrap; white-space: normal; max-width: 100%; box-sizing: border-box; row-gap: 3px; } .seat .wchip .wts { flex-wrap: wrap; row-gap: 3px; } .seat .wchip b, .seat .wchip .ws, .seat .wchip .wf { white-space: nowrap; }
+.bside.act .plate > span:first-child { box-shadow: 0 0 0 2px var(--accent); }
+.bside .bscore { position: absolute; top: calc(50% + var(--C) / 2 - 26px); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; color: #e8efe9; font-size: 12px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bside .bscore b { font-size: 13px; }
+.bside.act .bscore b { color: #ffd76a; }
+.bside .bscore .stick { width: 46px; height: 5px; border-radius: 3px; background: #fff; position: relative; }
+.bside .bscore .stick::after { content: ""; position: absolute; left: 50%; top: 1px; width: 3px; height: 3px;
+  margin-left: -1.5px; border-radius: 50%; background: var(--bad); }
+.bside.p2 .plate > span, .bside.p2 .bscore > * { transform: rotate(180deg); }   /* 맞은편 글자는 바로 세운다 */
+.bcenter { position: absolute; left: calc(50% - var(--C) / 2); top: calc(50% - var(--C) / 2);
+  width: var(--C); height: var(--C); border-radius: 10px; background: rgba(0,0,0,.28);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: #e8efe9; font-size: 11.5px; text-align: center; }
+.bcenter b { font-size: 13.5px; }
+.bcenter .dora { display: flex; gap: 2px; }
+.bcenter .dora2 { display: flex; gap: 10px; } .bcenter .dora2 .c { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tile .bin { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.tile .bin.row { flex-direction: row; gap: 1px; align-items: baseline; }
+.tile .bin.row .n { font-size: calc(var(--h) * .46); }
+.viewbar { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; margin-left: auto; }
+.now { margin-top: 12px; }
+/* 국별 점수 이동 */
+.col-right { display: flex; flex-direction: column; gap: 0; min-width: 0; position: sticky; top: var(--rtop, 60px); align-self: start; height: calc(100vh - var(--rtop, 60px) - 14px); }
+.rtabs { flex: none; display: flex; gap: 4px; }
+.rtabs button { flex: 1; padding: 9px 4px; border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; background: #ebe8df; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.rtabs button:hover { color: var(--ink); } .rtabs button.on { background: #fff; color: var(--ink); box-shadow: inset 0 3px 0 var(--accent); }
+.rtabs button:disabled { opacity: .45; cursor: default; }
+.rpane { display: none; flex: 1; min-height: 0; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 0 0 12px 12px; }
+.rpane.on { display: block; }
+.rpane > .card { border: 0; border-radius: 0; box-shadow: none; } .rpane > .card + .card { border-top: 1px solid var(--line); }
+.rpane .flowhead { cursor: default; }
+.rpane[data-tab="log"] { overflow: hidden; } .rpane[data-tab="log"] > .card { height: 100%; box-sizing: border-box; padding: 10px; }
+main > .card:first-child { align-self: start; position: sticky; top: var(--rtop, 60px); }
+.flowcard { padding: 10px 12px; }
+.flowhead { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.flowhead b { font-size: 14px; }
+.flowhead .n { color: var(--muted); font-size: 12px; }
+.flowhead .tg { margin-left: auto; color: var(--accent); font-size: 12.5px; font-weight: 600; }
+table.flow { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+table.flow th { font-size: 12px; font-weight: 700; text-align: center; padding: 4px 2px 6px; border-bottom: 1px solid var(--line);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.flow th.k { width: 74px; text-align: left; color: var(--muted); font-weight: 400; }
+table.flow td { text-align: center; padding: 5px 2px 4px; font-size: 13px; font-weight: 700; vertical-align: top; }
+table.flow td.k { text-align: left; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+table.flow tr.first td { border-top: 1px solid var(--line); }
+table.flow tbody tr { cursor: pointer; }
+table.flow tbody tr:hover td { background: #f6f4ee; }
+table.flow tbody tr.cur td { background: #fff4d6; }
+table.flow .hb { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 10.5px; font-weight: 400; color: var(--muted); }
+table.flow .p { color: #1f7a3a; } table.flow .m { color: #c0392b; } table.flow .z { color: #aaa; font-weight: 400; }
+.stk { display: inline-block; width: 22px; height: 6px; border-radius: 3px; border: 1px solid #bbb; background: #fff; position: relative; margin: 2px 1px 0; }
+.stk::after { content: ""; position: absolute; left: 50%; top: 1px; width: 2px; height: 2px; margin-left: -1px; border-radius: 50%; background: #c0392b; }
+table.flow td .stks { display: block; line-height: 6px; }
+table.flow tfoot td { border-top: 2px solid var(--ink); padding-top: 7px; font-size: 14px; }
+table.flow tfoot .rk { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+table.flow tfoot .rk b { color: var(--ink); }
+table.flow.time td .sub, table.flow.luck td .sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+table.flow.luck td .pts { display: block; font-size: 11.5px; } table.flow.luck tfoot tr.pt0 td { border-top: 1px solid var(--line); padding-top: 7px; font-size: 12.5px; }
+table.flow.luck th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.flow.luck tfoot tr.li td { border-top: 0; padding-top: 3px; font-size: 12.5px; } table.flow.luck tfoot tr.li td.k { font-weight: 400; color: var(--muted); }
+table.flow.time td.pt { color: #1f5a3a; }
+table.flow.stat tbody tr { cursor: default; }
+table.flow.stat tbody tr:hover td { background: none; }
+table.flow.stat td { font-size: 14px; }
+table.flow.stat tr.rate td { border-top: 1px solid var(--line); font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.now .what { font-size: 15px; font-weight: 700; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.now .opts { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.now .opts span { background: #f1eee6; border-radius: 5px; padding: 2px 7px; font-size: 12px; font-family: ui-monospace, monospace; }
+.now .opts span.pick { background: var(--accent); color: #fff; }
+.now .rs { line-height: 1.6; background: #faf7f0; border-radius: 8px; padding: 8px 10px; }
+
+.events { height: 100%; overflow: auto; font-size: 12.5px; position: relative; }
+.ev { padding: 3px 6px; border-radius: 5px; cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
+.ev:hover { background: #f4f1ea; }
+.ev.on { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.ev .i { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; font-size: 11px; }
+.ev.evdec { color: #5b4a1f; background: #fbf8f1; }
+.ev.evdec.ai b { color: var(--accent); }
+.ev .why { color: var(--muted); display: block; font-size: 11.5px; margin-top: 1px; }
+.ev.res { font-weight: 700; }
+.ev.minor { color: var(--muted); }
+
+.res-win .title { font-size: 15px; font-weight: 700; }
+.res-win .pts { font-size: 19px; font-weight: 800; color: var(--accent); }
+.yaku { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; }
+table.delta { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+table.delta td { padding: 2px 12px 2px 0; font-variant-numeric: tabular-nums; }
+.plus { color: var(--ok); font-weight: 700; } .minus { color: var(--bad); font-weight: 700; }
+.empty-big { color: var(--muted); padding: 40px; text-align: center; }
+
+/* 패산: 미리 정해져 있던 순서 */
+.wl h4 { margin: 14px 0 6px; font-size: 13px; } .wl h4 .hint { font-weight: 400; margin-left: 6px; }
+.wl .seg button { font-size: 12.5px; } .wl .fromrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.wl .lane { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); }
+.wl .lane .who { flex: none; width: 82px; font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: 4px; }
+.wl .tiles { display: flex; flex-wrap: wrap; gap: 3px; } .wl .lane.first .tile:first-child { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wl .whatif { background: #fff8e6; border: 1px solid #f0dfb0; border-radius: 8px; padding: 8px 10px; margin-top: 10px; font-size: 13px; line-height: 1.7; }
+.wl .whatif .tile { display: inline-flex; vertical-align: middle; margin: 0 2px; }
+.wl .full .c { display: flex; flex-direction: column; align-items: center; gap: 1px; } .wl .full .c .w { font-size: 9.5px; color: var(--muted); max-width: calc(20px * var(--ts)); overflow: hidden; white-space: nowrap; }
+.wl .full .used .tile { opacity: .38; } .wl .full .dead .tile { opacity: .38; filter: grayscale(1); } .wl .full .next .tile { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wl .rowk { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; } .wl .rowk .k { width: 92px; flex: none; color: var(--muted); }
+
+/* 복기 */
+.vd { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; color: #fff; }
+.vd.v0 { background: #1e7a3c; } .vd.v1 { background: #7a7568; } .vd.v2 { background: #c27a0c; } .vd.v3 { background: #b3261e; }
+.chk-note { display: inline-block; font-size: 11px; color: #9a5b00; background: #fdf1dc; border-radius: 5px; padding: 0 5px; margin: 1px 3px 1px 0; }
+.ev.mine { border-left: 3px solid #f6c453; }
+.coachbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.coachcard { padding: 10px 14px; }
+.coachbar .sum { display: flex; gap: 4px; align-items: center; }
+.review { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-top: 10px; background: #fffdf8; }
+.review .hd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.review .best { font-family: ui-monospace, monospace; font-weight: 700; }
+.review .rs { margin-top: 6px; line-height: 1.6; background: transparent; padding: 0; }
+.review .lesson { margin-top: 6px; font-weight: 600; color: var(--accent); }
+.chosen { font-size: 14px; font-weight: 700; margin: 6px 0; }
+.doraline { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: #f7f5ee; display: flex; flex-direction: column; gap: 10px; }
+.doraline .dl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .doraline .k { min-width: 44px; font-size: 12px; font-weight: 700; color: #6b675d; }
+.doraline .pair { display: inline-flex; align-items: center; gap: 3px; } .doraline .ar { font-size: 11px; color: var(--muted); }
+.doraline .hit { font-size: 12px; color: var(--muted); } .doraline .hit.on { color: #b5452f; font-weight: 700; }
+
+/* ================= 아이폰 ================= */
+html, body { min-width: 0 !important; height: auto; } body { -webkit-tap-highlight-color: transparent; font-size: 14px; }
+header { padding: calc(var(--st, 0px) + 6px) calc(var(--sr, 0px) + 10px) 6px calc(var(--sl, 0px) + 10px); gap: 8px; flex-wrap: nowrap; } header h1 { font-size: 16px; white-space: nowrap; margin: 0; }
+button, select { min-height: 38px; } .seg button { min-height: 36px; } input[type=number] { min-height: 36px; font-size: 16px; } select { font-size: 14px; }
+main { padding: 10px calc(var(--sr, 0px) + 10px) calc(var(--sb, 0px) + 20px) calc(var(--sl, 0px) + 10px); }
+.modal .box, #ptEdit .ptb { max-height: 90vh; }
+main { display: block; } .helpq { min-height: 0; }
+body.detail #listCard, body:not(.detail) #center, body:not(.detail) .col-right, body:not(.detail) #back { display: none; }
+.list { max-height: none; overflow: visible; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; } main > .card:first-child { position: static; } .rec .del { font-size: 17px; min-height: 34px; padding: 2px 10px; }
+.io { display: flex; gap: 8px; margin-bottom: 10px; } .io button { flex: 1; font-size: 13.5px; }
+.ctrl button { min-width: 40px; padding: 4px 8px; } .ctrl input[type=range] { min-width: 90px; height: 34px; } .ctrl .pos { min-width: 56px; } .ctrl .aijump, .coachcard { display: none; }
+.card { padding: 10px; } .rtitle .viewbar { margin-left: 0; } .rtitle button { font-size: 12.5px; }
+.board-wrap { overflow: visible; } .board { transform-origin: 50% 0; }
+.col-right { position: static; height: auto; margin-top: 10px; } .rpane { overflow: visible; } .rpane[data-tab="log"] { overflow: visible; } .rpane[data-tab="log"] > .card { height: 340px; } .events { -webkit-overflow-scrolling: touch; }
+.rtabs button { min-height: 42px; font-size: 12.5px; padding: 6px 2px; } .ev { padding: 6px; } .rpane .flowcard { overflow-x: auto; }
+@media (orientation: landscape) and (min-width: 640px) { body.detail main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(270px, 1fr); gap: 10px; align-items: start; } .col-right { margin-top: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="back">← 목록</button><h1>📜 패보</h1><div class="spacer"></div>
+  <span id="tileCtl" style="display:none"></span><input type="checkbox" id="onlyMine" hidden><input type="checkbox" id="onlyAI" hidden><select id="coachModel" hidden></select>
+  <button data-nav="/home">홈</button><button data-nav="/table" id="navTable" style="display:none">대국</button><button data-nav="/ranking">🏆 랭킹</button>
+</header>
+<main>
+  <div class="card" id="listCard"><h2>저장된 패보</h2>
+    <div class="io"><button id="exp">⬆ 패보 내보내기</button><button id="imp">⬇ 가져오기</button><input type="file" id="impf" accept=".zip,.json,application/zip,application/json" style="display:none"></div><div id="listTop"></div><div class="list" id="list"></div></div>
+  <div class="col-left" id="center"></div>
+  <div class="col-right">
+    <!-- 한 번에 하나만: 탭으로 골라 본다 (고른 탭은 기억) -->
+    <div class="rtabs" id="rtabs" role="tablist"></div>
+    <div class="rpane" data-tab="log"><div class="card"><div class="events" id="events"></div></div></div>
+    <div class="rpane" data-tab="score">
+      <div class="card flowcard" id="flowCard" style="display:none"></div>
+      <div class="card flowcard" id="statCard" style="display:none"></div>
+    </div>
+    <div class="rpane" data-tab="luck"><div class="card flowcard" id="luckCard" style="display:none"></div></div>
+    <div class="rpane" data-tab="wall"><div class="card flowcard" id="wallCard"></div></div>
+    <div class="rpane" data-tab="time"><div class="card flowcard" id="timeCard" style="display:none"></div></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="common.js"></script>
+<script>
+"use strict";
+let records = [];
+let rec = null;     // 열린 패보
+let K = 0;          // 국 번호
+let S = -1;         // 이벤트 위치 (-1 = 배패 직후)
+let RD = null;      // 이 국의 복기 데이터 {human, checks, reviews, summary}
+const decCache = {};          // "id:k:i" → 판단 시점 계산 정보
+let models = [];
+let coachRun = null;          // 일괄 평가 진행 상태 {done, total, stop}
+const VCLS = { "좋음": "v0", "무난": "v1", "아쉬움": "v2", "나쁨": "v3" };
+let LAYOUT = "board";         // "board" = 사방 배치, "list" = 목록
+try { LAYOUT = localStorage.getItem("mahjong-ai-rec-layout") === "list" ? "list" : "board"; } catch (e) {}
+let VIEW = null;              // 아래쪽에 앉힐 자리 (null = 첫 번째 사람 자리)
+
+const WKO = { E: "동가", S: "남가", W: "서가", N: "북가" };
+const kr = () => rec.kyokus[K];
+const pname = (p) => `${rec.seats[p].name}(${WKO[kr().winds[p]]})`;
+const isAiDecision = (ev) => ev.t === "decision" && ev.by === "ai" && !ev.auto;
+
+// ---------------------------------------------------------------- 목록
+let TRASHED = [];             // 방금 지운 패보 (되돌리기용)
+async function trash(ids) {
+  try { await api("/api/records/trash", { ids }); } catch (e) { return toast(e.message); }
+  TRASHED = ids;
+  if (rec && ids.includes(rec.id)) {            // 보고 있던 패보를 지웠으면 남은 것 중 맨 위를 연다
+    rec = null; showList(); loadList(); return;
+  }
+  loadList();
+}
+function paintListTop() {
+  const box = $("#listTop"), dead = records.filter((r) => !r.final && !r.live); box.innerHTML = "";
+  if (TRASHED.length) {
+    const u = h("div", "undo"), b = h("button", null, "되돌리기");
+    b.onclick = async () => { const ids = TRASHED; TRASHED = []; try { await api("/api/records/restore", { ids }); toast("되살렸습니다"); } catch (e) { toast(e.message); } loadList(); };
+    u.append(h("span", null, `패보 ${TRASHED.length}개를 지웠습니다`), b); box.append(u);
+  }
+  if (dead.length) {
+    const b = h("button", null, `🧹 끝까지 안 친 대국 ${dead.length}개 지우기`); b.title = "새 대국을 시작해서 더는 이어 칠 수 없는 대국들. 지금 진행 중인 대국은 남습니다";
+    b.onclick = () => { b.disabled = true; trash(dead.map((r) => r.id)); }; box.append(b);
+  }
+}
+async function loadList() {
+  records = await api("/api/records");
+  paintListTop();
+  const box = $("#list"); box.innerHTML = "";
+  if (!records.length) box.append(h("div", "hint", "아직 패보가 없습니다. 대국을 하면 자동으로 저장됩니다."));
+  for (const r of records) {
+    const e = h("div", "rec" + (rec && rec.id === r.id ? " on" : ""));
+    const d = r.started ? r.started.replace("T", " ").slice(0, 16) : r.id;
+    const dd = h("div", "d", d);
+    if (!r.live) {
+      const x = h("button", "del", "🗑"); x.title = r.final ? "이 패보 지우기 (랭킹에서도 빠집니다)" : "이 패보 지우기"; x.setAttribute("aria-label", d + " 패보 지우기");
+      x.onclick = (ev) => { ev.stopPropagation(); trash([r.id]); }; dd.append(x);
+    }
+    e.append(dd);
+    const who = r.seats.map((s) => s.name + (s.kind === "ai" && s.model !== s.name ? `·${s.model || "AI"}` : "")).join(", ");
+    e.append(h("div", "m", `${r.rules === "mleague" ? "M리그 · " : ""}${r.mode}인 ${r.length === "tonpuu" ? "동풍" : "반장"} · ${r.kyokus}국${r.play_seconds ? ` · ⏱ ${playTimeText(r.play_seconds)}` : ""} · ${who}`));
+    if (r.final) e.append(h("div", "m", r.final.map((f) => `${f.rank}위 ${f.name} ${f.score}` + (f.pt != null ? ` (${f.pt >= 0 ? "+" : ""}${f.pt.toFixed(1)})` : "")).join(" / ")));
+    else e.append(r.live ? h("span", "live", `진행 중 (${r.last || ""})`) : h("span", "dead", `중단됨 (${r.last || ""})`));
+    e.onclick = () => openRecord(r.id, 0, -1);
+    box.append(e);
+  }
+}
+
+async function openRecord(id, k, s) {
+  try { rec = await api("/api/records/" + id); }
+  catch (e) { return toast(e.message); }
+  K = Math.min(k, rec.kyokus.length - 1); S = s;
+  if (S === "end") S = kr().events.length - 1;
+  document.body.classList.add("detail"); scrollTo(0, 0);
+  loadList(); RD = null; render(); loadRD();
+}
+
+async function loadRD() {
+  if (!rec) return;
+  const want = `${rec.id}:${K}`;
+  try {
+    const d = await api(`/api/records/${rec.id}/review_data?kyoku=${K}`);
+    if (want === `${rec.id}:${K}`) { RD = d; render(); }
+  } catch (e) { toast("복기 데이터: " + e.message); }
+}
+const isHuman = (ev) => ev && ev.t === "decision" && rec.seats[ev.p].kind === "human";
+
+// ---------------------------------------------------------------- 재구성
+function stateAt(idx) {
+  const k = kr(), n = rec.mode;
+  const st = {
+    hands: k.hands.map((x) => [...x]), draws: Array(n).fill(null), rivers: [...Array(n)].map(() => []),
+    melds: [...Array(n)].map(() => []), kita: Array(n).fill(0), riichi: Array(n).fill(false),
+    scores: [...k.scores], sticks: k.sticks, dora: [...k.dora], left: k.live_left, result: null, last: null,
+    models: rec.seats.map((x) => x.model),
+  };
+  // 이전 국들에서 바뀐 모델 반영
+  rec.kyokus.slice(0, K).forEach((pk) => pk.events.forEach((ev) => { if (ev.t === "model") st.models[ev.p] = ev.to; }));
+  for (let i = 0; i <= idx && i < k.events.length; i++) {
+    const ev = k.events[i], p = ev.p;
+    if (ev.t === "draw") { st.draws[p] = ev.tile; st.left = ev.left; }
+    else if (ev.t === "discard") {
+      st.hands[p] = ev.hand; st.draws[p] = null;
+      st.rivers[p].push({ t: ev.tile, ts: ev.tsumogiri, rc: ev.riichi, cl: false });
+      st.last = { p, i: st.rivers[p].length - 1 };
+    } else if (ev.t === "riichi") { st.riichi[p] = true; st.scores = ev.scores; st.sticks = ev.sticks; }
+    else if (ev.t === "call") {
+      st.hands[p] = ev.hand;
+      const r = st.rivers[ev.from]; if (r.length) r[r.length - 1].cl = true;
+      st.melds[p].push({ type: ev.type, tiles: ev.tiles, called: ev.tile, from: ev.from, side: sideOf(p, ev.from) });
+    } else if (ev.t === "kan") {
+      st.hands[p] = ev.hand; st.draws[p] = null;
+      let base = null;
+      if (ev.type === "kakan") {
+        const j = st.melds[p].findIndex((m) => m.type === "pon" && kindKey(m.tiles[0]) === kindKey(ev.tiles[0]));
+        if (j >= 0) base = st.melds[p].splice(j, 1)[0];
+      }
+      const m = { type: ev.type, tiles: ev.tiles };
+      if (base && base.called) Object.assign(m, { called: base.called, from: base.from, side: base.side, added: ev.tile });
+      st.melds[p].push(m);
+    } else if (ev.t === "kita") { st.hands[p] = ev.hand; st.draws[p] = null; st.kita[p] = ev.count; }
+    else if (ev.t === "dora") st.dora.push(ev.tile);
+    else if (ev.t === "model") st.models[p] = ev.to;
+    else if (ev.t === "result") { st.result = ev.result; st.scores = ev.scores; st.hands = ev.hands; st.ura = ev.result.ura || []; }      // 뒷도라는 화료한 뒤에만
+  }
+  return st;
+}
+
+// ---------------------------------------------------------------- 문장
+function actKo(a) {
+  const [v, arg] = a.split(" ");
+  const m = { discard: "타패", riichi: "리치", tsumo: "쯔모", ron: "론", pon: "퐁", chi: "치", minkan: "명깡",
+    ankan: "안깡", kakan: "가깡", kita: "북 뽑기", kyuushu: "구종구패", pass: "패스" };
+  return (arg ? arg + " " : "") + (m[v] || v);
+}
+function describe(ev) {
+  const P = ev.p != null ? pname(ev.p) : "";
+  switch (ev.t) {
+    case "draw": return `${P} ${ev.rinshan ? "영상패" : "쯔모"} ${ev.tile}`;
+    case "discard": return `${P} 타패 ${ev.tile}${ev.tsumogiri ? " (쯔모기리)" : ""}${ev.riichi ? " — 리치 선언" : ""}`;
+    case "riichi": return `${P} 리치 성립`;
+    case "call": return `${P} ${MELD_KO[ev.type]} ${ev.tile} ← ${pname(ev.from)}`;
+    case "kan": return `${P} ${MELD_KO[ev.type]} ${ev.tiles[0]}`;
+    case "kita": return `${P} 북 뽑기 (${ev.count})`;
+    case "dora": return `깡도라 표시패 ${ev.tile}`;
+    case "decision": {
+      const who = ev.by === "ai" ? (ev.auto ? "자동" : ev.model || "AI") : "사람";
+      return `${P} 판단 [${who}]: ${actKo(ev.action)}`;
+    }
+    case "model": return `${P} 모델 변경: ${ev.from || "기준봇"} → ${ev.to}`;
+    case "result": return resultLine(ev.result);
+  }
+  return ev.t;
+}
+// 국 목록용 한 줄 결과: "나 → AI1 7,700 론" (나가 AI1 에게 방총) / "AI2 쯔모 4,000" / "유국"
+function kyokuBrief(r) {
+  if (!r) return "진행 중";
+  if (r.type === "draw") return "유국";
+  if (r.type === "abort") return `유국 (${r.reason})`;
+  const nm = (label) => label.replace(/\([^)]*\)$/, "");
+  const pts = (w) => w.points.toLocaleString();
+  if (r.wins[0].tsumo) return r.wins.map((w) => `${nm(w.name)} 쯔모 ${pts(w)}`).join(", ");
+  const loser = nm(Object.keys(r.wins[0].payments)[0] || "?");
+  return `${loser} → ${r.wins.map((w) => `${nm(w.name)} ${pts(w)}`).join(" · ")} 론`;
+}
+
+function resultLine(r) {
+  if (r.type === "win") return r.wins.map((w) => `${w.name} ${w.tsumo ? "쯔모" : "론"} ${w.han}판 ${w.points}점`).join(", ");
+  if (r.type === "draw") {
+    const fu = r.furiten || {};
+    const names = r.tenpai.map((n, j) => { const fk = fu[String((r.tenpai_players || [])[j])]; return fk ? `${n} [후리텐]` : n; });
+    const fold = (r.declare || []).filter((d) => d.folded).map((d) => rec.seats[d.p].name);
+    return `유국 — 텐파이: ${names.join(", ") || "없음"}` + (fold.length ? ` · 텐파이인데 노텐 선언: ${fold.join(", ")}` : "");
+  }
+  return `도중유국: ${r.reason}`;
+}
+
+// 패보 JSON 받기: 페이지 이동(링크) 대신 내용을 먼저 다 받아 두고 파일로 저장한다
+// — 받는 도중 화면이 바뀌거나 다시 그려져도 끊기지 않고, 실패하면 이유를 알려 준다
+async function downloadRecord(id, btn) {
+  const label = btn.textContent; btn.disabled = true;
+  try { const t = await (await fetch(`/api/records/${encodeURIComponent(id)}`)).text(); JSON.parse(t); await saveFile(new Blob([t], { type: "application/json" }), `mahjong_${id}.json`); }
+  catch (e) { toast("내보내지 못했습니다: " + (e && e.message || e)); } finally { btn.disabled = false; btn.textContent = label; }
+}
+// 아이폰에서는 공유 창(파일에 저장·AirDrop·메일)을 띄우고, 안 되면 내려받기로
+async function saveFile(blob, name) {
+  const nav = parent.navigator, file = new File([blob], name, { type: blob.type });
+  if (nav.canShare && nav.canShare({ files: [file] })) { try { await nav.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const url = URL.createObjectURL(blob), a = parent.document.createElement("a"); a.href = url; a.download = name; parent.document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function showList() { document.body.classList.remove("detail"); try { history.replaceState(null, "", "#"); } catch (e) {} scrollTo(0, 0); }
+
+// 복사. 다른 기기에서 http 로 접속하면 clipboard 를 못 쓰므로 예전 방식으로도 시도한다
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const t = h("textarea"); t.value = text; t.style.cssText = "position:fixed;left:-9999px"; document.body.append(t); t.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  t.remove(); return ok;
+}
+
+// tenhou.net/6 형식으로 내보내기 (Mortal 등 외부 AI 점검용)
+async function openTenhou6(r0, btn) {
+  btn.disabled = true;
+  let text, skipped = 0, plan = [], zero = false;
+  const load = async (z) => {
+    const r = await fetch(`/api/records/${encodeURIComponent(r0.id)}/tenhou6${z ? "?zero_minus=true" : ""}`, { cache: "no-store" });
+    const tx = await r.text();
+    if (!r.ok) { let m = `서버 응답 ${r.status}`; try { m = JSON.parse(tx).detail || m; } catch (e) {} throw new Error(m); }
+    return [tx, r];
+  };
+  try {
+    const [tx, r] = await load(false); text = tx;
+    skipped = +(r.headers.get("X-Skipped-Kyokus") || 0);
+    plan = await api(`/api/records/${encodeURIComponent(r0.id)}/mortal_plan`);
+  } catch (e) { alert("내보내지 못했습니다: " + (e && e.message || e)); return; }
+  finally { btn.disabled = false; }
+  const old = document.getElementById("t6modal"); if (old) old.remove();
+  const m = h("div", "modal show"); m.id = "t6modal";
+  const box = h("div", "box"); m.append(box);
+  const close = () => { m.remove(); document.removeEventListener("keydown", esc, true); };
+  const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  document.addEventListener("keydown", esc, true);
+  m.onclick = (e) => { if (e.target === m) close(); };
+  const head = h("div"); head.style.cssText = "display:flex;align-items:center;gap:8px";
+  const x = h("button", null, "닫기"); x.onclick = close;
+  const sp = h("span"); sp.style.flex = "1";
+  head.append(h("b", null, "Mortal 점검용 내보내기 (tenhou.net/6 형식)"), sp, x);
+  const hu = r0.seats.findIndex((q) => q.kind === "human");
+  const ol = h("ol"); ol.style.cssText = "margin:0;padding-left:22px;line-height:1.7";
+  const li1 = h("li", null, "맨 아래 'JSON 복사'를 누릅니다.");
+  const li2 = h("li"); const link = h("a", null, "mjai.ekyu.moe"); link.href = "https://mjai.ekyu.moe"; link.target = "_blank"; link.rel = "noopener";
+  li2.append(link, " 에서 로그 종류를 Custom log 로 고르고 붙여넣습니다.");
+  const li3 = h("li"); li3.append("점검할 자리를 고릅니다 ");
+  const seatSel = h("select"); seatSel.id = "t6seat";
+  r0.seats.forEach((q, i) => { const o = h("option", null, `${i} = ${q.name}`); o.value = i; seatSel.append(o); });
+  seatSel.value = String(Math.max(0, hu));
+  li3.append(seatSel, " → 사이트의 Target player 에서 같은 번호를 고릅니다.");
+  const li4 = h("li", null, "Kyoku filter 칸에는 이렇게 적습니다:");
+  const fbox = h("div"); fbox.id = "t6filter";
+  li4.append(fbox);
+  const drawPlan = () => {
+    const q = plan[+seatSel.value]; fbox.innerHTML = "";
+    const line = (txt, cls) => fbox.append(h("div", cls, txt));
+    const filter = (list, label) => {
+      const row = h("div", "t6f"); if (label) row.append(h("span", "hint", label));
+      const c = h("code", null, list.join(",")); const b = h("button", null, "필터 복사");
+      b.onclick = async () => { const ok = await copyText(list.join(",")); b.textContent = ok ? "복사됨 ✓" : "직접 복사해 주세요"; setTimeout(() => (b.textContent = "필터 복사"), 1600); };
+      row.append(c, b); fbox.append(row);
+    };
+    if (q.verdict === "all") { line(`✅ 비워 두세요. ${q.total}국 전부 점검할 수 있습니다.`, "t6v good"); return; }
+    const left = `${q.total}국 중 ${q.keep.length}국`;
+    line({ none: `⛔ 이 대국은 Mortal 로 복기하는 의미가 없습니다. 제대로 평가할 수 있는 국이 하나도 없습니다.`,
+      poor: `⛔ 이 대국은 Mortal 로 복기하는 의미가 거의 없습니다. ${left}만 남습니다.`,
+      partial: `⚠ 일부만 참고하세요. ${left}만 제대로 평가할 수 있습니다.`,
+      good: `✅ 복기할 만합니다. ${left}을 평가할 수 있습니다.` }[q.verdict], "t6v " + q.verdict);
+    // 필터에는 불법 리치 국을 뺄 때만 적는다 (마이너스 국은 JSON 에서 이미 빠졌거나 0점으로 바뀌었다)
+    const cutK = new Set(q.cut.map((d) => d.kyoku)), stops = q.drop.filter((d) => zero || !cutK.has(d.kyoku)), list = zero ? q.zero_keep : q.keep;
+    if (!stops.length) line("Kyoku filter 칸은 비워 두세요.", "t6d"); else if (list.length) filter(list);
+    if (q.cut.length) {
+      line(zero ? "0점으로 바꿔 넣은 국 (평가를 믿기 어려움):" : "JSON 에서 뺀 국:", "hint");
+      q.cut.forEach((d) => line(`· ${d.label} (${d.kyoku}) — ${d.why.join(", ")}`, "t6d"));
+    }
+    if (stops.length) {
+      line("필터로 빼야 하는 국:", "hint");
+      stops.forEach((d) => line(`· ${d.label} (${d.kyoku}) — ${d.why.join(", ")} → 넣으면 점검이 멈춤`, "t6d"));
+    }
+    if (q.cut.length) {
+      line("Mortal 사이트는 마이너스 점수로 시작한 국이 하나라도 있으면 로그 전체를 거절합니다(negative score).", "hint");
+      const lab = h("label", "t6d"), cb = h("input"); cb.type = "checkbox"; cb.checked = zero; cb.id = "t6zero"; lab.style.cssText = "display:flex;gap:6px;align-items:center;cursor:pointer";
+      lab.append(cb, `빼지 말고 마이너스를 0점으로 바꿔서 ${q.cut.length}국도 넣기`); fbox.append(lab);
+      cb.onchange = async () => {
+        cb.disabled = true;
+        try { const [tx] = await load(cb.checked); text = tx; zero = cb.checked; ta.value = text; } catch (e) { alert("다시 만들지 못했습니다: " + e.message); }
+        drawPlan();
+      };
+    }
+  };
+  seatSel.onchange = drawPlan;
+  ol.append(li1, li2, li3, li4);
+  box.append(head, ol);
+  const notes = [];
+  if (skipped) notes.push("진행 중인 국은 빼고 끝난 국만 담았습니다.");
+  if (r0.length === "tonpuu") notes.push("동풍전입니다. Mortal 은 반장전만 지원해서 거절되거나 평가가 맞지 않을 수 있습니다.");
+  notes.forEach((n) => box.append(h("div", "hint", "⚠ " + n)));
+  const ta = h("textarea"); ta.readOnly = true; ta.value = text; ta.id = "t6text";
+  ta.style.cssText = "height:180px;font:12px monospace;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical";
+  const row = h("div"); row.style.cssText = "display:flex;gap:8px";
+  const cp = h("button", "primary", "JSON 복사");
+  cp.onclick = async () => {
+    const ok = await copyText(text);
+    if (!ok) { ta.focus(); ta.select(); }
+    cp.textContent = ok ? "복사됨 ✓" : "직접 복사해 주세요 (Ctrl+C)";
+    setTimeout(() => { cp.textContent = "JSON 복사"; }, 1800);
+  };
+  const sv = h("button", null, "파일로 저장");
+  sv.onclick = () => {
+    saveFile(new Blob([text], { type: "application/json" }), `tenhou6_${r0.id}${zero ? "_zero" : ""}.json`);
+  };
+  row.append(cp, sv); box.append(ta, row); document.body.append(m);
+  drawPlan();
+}
+
+// ---------------------------------------------------------------- 렌더
+function render() {
+  if (!rec) return;
+  // 주소 뒤(#)만 바꾼다. replaceState 는 페이지 이동이 아니라서 진행 중인 다운로드 등을 끊지 않는다
+  try { history.replaceState(null, "", `#id=${rec.id}&k=${K}&s=${S}`); } catch (e) { location.hash = `id=${rec.id}&k=${K}&s=${S}`; }
+  const c = $("#center"); c.innerHTML = "";
+  const top = h("div", "card");
+  const title = h("h2", null, `${rec.started ? rec.started.replace("T", " ").slice(0, 16) : rec.id} · ${rec.mode}인${rec.play_seconds ? ` · ⏱ ${playTimeText(rec.play_seconds)}` : ""}`);
+  const dl = h("button", null, "JSON 내보내기");
+  dl.onclick = () => downloadRecord(rec.id, dl);
+  const mt = h("button", null, "🤖 Mortal 점검용");
+  mt.title = rec.mode === 4 ? "tenhou.net/6 형식 JSON 으로 내보내기" : "Mortal 은 4인 마작만 점검합니다";
+  mt.disabled = rec.mode !== 4;
+  mt.onclick = () => openTenhou6(rec, mt);
+  title.classList.add("rtitle");
+  title.append(renderViewBar(), dl, mt);
+  top.append(title);
+  const tabs = h("div", "ktabs");
+  const pick = (i) => { K = i; S = -1; RD = null; render(); loadRD(); };
+  const prev = h("button", null, "◀"); prev.title = "이전 국 (PageUp)"; prev.disabled = K === 0; prev.onclick = () => pick(K - 1);
+  const next = h("button", null, "▶"); next.title = "다음 국 (PageDown)"; next.disabled = K >= rec.kyokus.length - 1; next.onclick = () => pick(K + 1);
+  const ks = h("select", "ksel");
+  rec.kyokus.forEach((k, i) => { const o = h("option", null, `${k.label} · ${kyokuBrief(k.result)}`); o.value = i; ks.append(o); });
+  ks.value = K;
+  ks.onchange = () => pick(+ks.value);
+  tabs.append(prev, ks, next, h("span", "hint", `${K + 1} / ${rec.kyokus.length}국`));
+  top.append(tabs);
+
+  const evs = kr().events;
+  const ctrl = h("div", "ctrl");
+  const btn = (txt, title, fn) => { const b = h("button", null, txt); b.title = title; b.onclick = fn; return b; };
+  ctrl.append(btn("⏮", "처음 (Home)", () => go(-1)), 
+    btn("◀", "이전 (←)", () => go(S - 1)));
+  const rg = h("input"); rg.type = "range"; rg.min = -1; rg.max = evs.length - 1; rg.value = S;
+  rg.oninput = () => go(+rg.value);
+  ctrl.append(rg, btn("▶", "다음 (→)", () => go(S + 1)), 
+    btn("⏭", "끝 (End)", () => go(evs.length - 1)), h("span", "pos", `${S + 1} / ${evs.length}`));
+  top.append(ctrl);
+  c.append(top);
+
+  const st = stateAt(S);
+  const cur = S >= 0 ? evs[S] : null;
+  if (LAYOUT === "board") { c.append(renderBoard(st, cur)); fitBoard(); }
+  else c.append(renderTable(st, cur));
+  const cb = h("div", "card coachcard"); cb.append(renderCoachBar()); c.append(cb);
+  c.append(renderNow(st, cur));
+  renderFlow();
+  renderStats();
+  renderLuck();
+  renderWall();
+  renderTimes();
+  renderTabs();
+  renderEvents();              // 탭이 보인 다음에 (지금 위치로 스크롤하려면 높이가 있어야 한다)
+}
+
+function viewSeat() {
+  if (VIEW != null && VIEW < rec.mode) return VIEW;
+  const hu = rec.seats.findIndex((s) => s.kind === "human");
+  return hu >= 0 ? hu : 0;
+}
+
+function renderViewBar() {
+  const bar = h("span", "viewbar");
+  const seg = h("span", "seg");
+  for (const [v, l] of [["board", "탁"], ["list", "목록"]]) {
+    const b = h("button", LAYOUT === v ? "on" : "", l);
+    b.onclick = () => { LAYOUT = v; try { localStorage.setItem("mahjong-ai-rec-layout", v); } catch (e) {} render(); };
+    seg.append(b);
+  }
+  bar.append(h("span", "hint", "보기"), seg);
+  if (LAYOUT === "board") {
+    const sel = h("select");
+    rec.seats.forEach((s, i) => { const o = h("option", null, `${s.name} 아래`); o.value = i; sel.append(o); });
+    sel.value = viewSeat();
+    sel.onchange = () => { VIEW = +sel.value; render(); };
+    bar.append(h("span", "hint", "시점"), sel);
+  }
+  return bar;
+}
+
+// 탁에 놓인 패. ang = 화면에서 이 패가 시계방향으로 돌아간 각도. 글자는 늘 바로 서게 되돌린다.
+function bTile(t, size, extra, ang) {
+  const e = tileEl(t, size, extra);
+  const a = ((ang % 360) + 360) % 360;
+  if (a) {
+    const inner = h("span", "bin" + (a % 180 ? " row" : ""));
+    while (e.firstChild) inner.append(e.firstChild);
+    inner.style.transform = `rotate(${-a}deg)`;
+    e.append(inner);
+  }
+  return e;
+}
+
+const SIDE_ANGLE = [0, -90, 180, 90];   // 아래 · 오른쪽(하가) · 위(대면) · 왼쪽(상가)
+
+// ---------------------------------------------------------------- 텐파이 대기와 산에 남은 장수
+const FURI_KO = { riichi: "리치 후 놓친 패", discard: "버림패에 대기패가 있음", temp: "같은 순에 놓친 패" };
+// 지금 시점의 자리별 대기: {waits, furiten} 또는 null. 결과 장면은 마지막 타패(쯔모) 때의 대기를 그대로
+function waitsAt(idx) {
+  const out = Array(rec.mode).fill(null);
+  for (const w of (RD && RD.waits) || []) { if (w.i > idx) break; out[w.p] = w.waits.length ? w : null; }
+  return out;
+}
+// 그 시점에 패 한 종류(4장)가 각각 어디에 있었나
+function whereIs(tile, idx) {
+  const evs = kr().events; if (idx >= 0 && evs[idx].t === "result") idx--;
+  const st = stateAt(idx), key = kindKey(tile), cnt = (l) => l.filter((t) => t && kindKey(t) === key).length;
+  const hand = st.hands.map((x, p) => cnt(x) + cnt([st.draws[p]]));
+  const open = st.rivers.reduce((a, r) => a + r.filter((x) => !x.cl && kindKey(x.t) === key).length, 0)
+    + st.melds.reduce((a, l) => a + l.reduce((b, m) => b + cnt(m.tiles), 0), 0) + (key === kindKey("4z") ? st.kita.reduce((a, b) => a + b, 0) : 0) + cnt(st.dora);
+  const o = { hand, open, wall: 4 - open - hand.reduce((a, b) => a + b, 0), live: null };
+  const w = kr().wall;
+  if (w) { const { a, r } = wallAt(idx); o.live = cnt(w.live.slice(a, w.live.length - r)); }      // 앞으로 쯔모로 나올 수 있는 장수 (나머지는 왕패)
+  return o;
+}
+function waitChip(w, p, mk, brief) {
+  if (!w) return null;
+  const c = h("span", "wchip" + (w.furiten.length ? " furi" : "") + (w.waits.length > 5 && w.waits.length <= 7 ? " many" : ""));
+  const ts = h("span", "wts"), tips = []; let sum = 0, live = 0, known = true;
+  for (const t of w.waits) {
+    const o = whereIs(t, S), e = h("span", "wt" + (o.wall ? "" : " none")); sum += o.wall; if (o.live == null) known = false; else live += o.live;
+    e.append(mk(t), h("i", null, "×" + o.wall)); ts.append(e);
+    const others = o.hand.reduce((a, b, q) => a + (q === p ? 0 : b), 0);
+    tips.push(`${t}: 산 ${o.wall}장${o.live != null && o.wall ? ` (쯔모 산 ${o.live} · 왕패 ${o.wall - o.live})` : ""} · 본인 손 ${o.hand[p]} · 다른 사람 손 ${others} · 공개된 패 ${o.open}`);
+  }
+  if (brief && w.waits.length > 7) ts.replaceChildren(h("b", null, `${w.waits.length}종`));      // 국사 13면처럼 많으면 탁에서는 종류 수만 (패는 마우스를 올리거나 목록 보기에서)
+  c.append(h("b", null, "대기"), ts, h("span", "ws" + (sum ? "" : " zero"), `산 ${sum}장` + (known && sum > live ? (live ? ` (왕패 ${sum - live})` : " (모두 왕패)") : "")));
+  if (w.furiten.length) { c.append(h("span", "wf", "후리텐")); tips.push("후리텐: " + w.furiten.map((f) => FURI_KO[f]).join(", ")); }
+  if (!known) tips.push("산 장수에는 왕패도 들어 있습니다 (패산 기록이 없는 국이라 나눌 수 없음)");
+  c.title = `${rec.seats[p].name} 텐파이 · ${w.waits.length}종\n` + tips.join("\n");
+  return c;
+}
+function renderBoard(st, cur) {
+  const k = kr(), n = rec.mode;
+  const wrap = h("div", "board-wrap");
+  const board = h("div", "board");
+  wrap.append(board);
+  const center = h("div", "bcenter");
+  center.append(h("b", null, k.label), h("span", null, `공탁 ${st.sticks} · 남은 패산 ${st.left}`));
+  const d = h("div", "dora");
+  st.dora.forEach((t) => d.append(tileEl(t, "xs")));
+  if (st.ura && st.ura.length) {                 // 화료 뒤: 도라와 뒷도라 표시패를 옆으로 나란히 (칸이 좁아 여러 장이면 줄인다)
+    const u = h("div", "dora"), two = h("div", "dora2"); st.ura.forEach((t) => u.append(tileEl(t, "xs")));
+    for (const [nm, x] of [["도라", d], ["뒷도라", u]]) { const c = h("div", "c"); c.append(h("span", null, nm), x); two.append(c); }
+    two.style.zoom = String(Math.min(1, 2.6 / Math.max(st.dora.length, st.ura.length)));
+    two.title = "표시패"; center.append(two);
+  } else center.append(h("span", null, "도라표시"), d);
+  board.append(center);
+  const me = viewSeat(), WT = waitsAt(S);
+  for (let p = 0; p < n; p++) {
+    const rel = (p - me + n) % n;
+    const pos = n === 3 && rel === 2 ? 3 : rel;          // 3인: 상가는 왼쪽
+    const ang = SIDE_ANGLE[pos];
+    const side = h("div", `bside p${pos}` + (cur && cur.p === p ? " act" : ""));
+    // 중앙 쪽: 자풍 + 점수 (+ 리치봉)
+    const sc = h("div", "bscore");
+    if (st.riichi[p]) sc.append(h("span", "stick"));
+    const wk = { E: "東", S: "南", W: "西", N: "北" }[k.winds[p]];
+    sc.append(h("b", null, `${wk} ${st.scores[p].toLocaleString()}`));
+    side.append(sc);
+    // 강: 6장씩
+    const river = h("div", "briver");
+    let row = null;
+    st.rivers[p].forEach((x, i) => {
+      if (i % 6 === 0) { row = h("div", "rrow"); river.append(row); }
+      const e = bTile(x.t, "sm", `${x.rc ? "side" : ""} ${x.ts ? "tg" : ""} ${x.cl ? "called" : ""}`, ang + (x.rc ? 90 : 0));
+      if (st.last && st.last.p === p && st.last.i === i) e.classList.add("hl");
+      row.append(e);
+    });
+    side.append(river);
+    // 이름표
+    const plate = h("div", "plate"), ps = h("span");
+    ps.append(h("b", null, rec.seats[p].name), h("span", "m", WKO[k.winds[p]]));
+    if (p === k.dealer) ps.append(h("span", "badge dealer", "친"));
+    if (st.riichi[p]) ps.append(h("span", "badge", "리치"));
+    if (rec.seats[p].name !== st.models[p]) ps.append(h("span", "m md", rec.seats[p].kind === "ai" ? (st.models[p] || "기준봇") : "사람"));
+    plate.append(ps);
+    const wc = waitChip(WT[p], p, (t) => bTile(t, "xs", "", pos === 2 ? 0 : ang), true); if (wc) plate.append(wc);
+    side.append(plate);
+    // 손패 + 쯔모패 + 부로(오른쪽)
+    const row2 = h("div", "bhand");
+    const hand = h("div", "hand");
+    st.hands[p].forEach((t) => hand.append(bTile(t, "sm", "", ang)));
+    if (st.draws[p]) { hand.append(h("span", "gap")); hand.append(bTile(st.draws[p], "sm", "hl", ang)); }
+    row2.append(hand);
+    if (st.kita[p]) row2.append(kitaBox(st.kita[p], "xs", (t, sz, extra) => bTile(t, sz, extra, ang)));
+    if (st.melds[p].length) {
+      const ms = h("div", "bmelds");
+      st.melds[p].forEach((m) => {
+        ms.append(meldEl(meldFacing(m, pos, m.from != null ? (n === 3 && (m.from - me + n) % n === 2 ? 3 : (m.from - me + n) % n) : null), "xs", { label: false, fromName: m.from != null ? rec.seats[m.from].name : null,
+          tile: (t, sz, extra) => bTile(t, sz, extra, ang + (extra.includes("side") ? 90 : 0)) }));
+      });
+      row2.append(ms);
+    }
+    side.append(row2);
+    board.append(side);
+  }
+  return wrap;
+}
+
+// 가운데 칸 폭에 맞게 탁 전체를 줄인다
+// 가운데 칸 폭과 화면 높이 안에 탁 전체가 들어오게 줄인다 (스크롤 없이 한눈에)
+function fitBoard() {
+  requestAnimationFrame(() => {
+    const b = document.querySelector(".board");
+    if (!b) return;
+    b.style.transform = ""; b.parentElement.style.height = "";
+    b.querySelectorAll(".plate").forEach((pl) => {          // 이름표와 대기 칸이 넘치거나 옆 자리와 겹치지 않게: 모델 이름을 빼고, 그래도 길면 줄인다
+      const kids = [...pl.children], md = pl.querySelector(".md"), need = () => kids.reduce((a, e) => a + e.getBoundingClientRect()[side], 0) + 6 * (kids.length - 1);
+      const side = pl.closest(".p1, .p3") ? "height" : "width", room = pl.getBoundingClientRect()[side];      // 옆자리는 돌려져 있어 화면의 높이가 길이
+      kids.forEach((e) => (e.style.zoom = "")); if (md) md.style.display = "";
+      if (md && need() > room) { md.style.display = "none"; pl.title = "모델: " + md.textContent; }
+      const nd = need(); if (nd > room) kids.forEach((e) => (e.style.zoom = String(Math.max(0.5, (room / nd) * 0.96))));
+    });
+    const w = b.offsetWidth;
+    const availW = b.parentElement.clientWidth;
+    const wide = innerWidth > innerHeight, z = Math.min(1, availW / w, wide ? Math.max(300, innerHeight - document.querySelector("header").offsetHeight - 16) / w : 9);
+    b.style.transform = `scale(${z})`; b.style.marginLeft = b.style.marginRight = -(w - availW) / 2 + "px"; b.parentElement.style.height = w * z + "px";
+  });
+}
+window.addEventListener("resize", () => { if (rec && LAYOUT === "board") fitBoard(); });
+
+function renderTable(st, cur) {
+  const tb = h("div", "table");
+  const k = kr();
+  const info = h("div"); info.style.cssText = "color:#e8efe9;display:flex;gap:14px;align-items:center;padding:0 4px 4px;font-size:13px";
+  info.append(h("b", null, k.label), h("span", null, `공탁 ${st.sticks}`), h("span", null, `남은 패산 ${st.left}`));
+  const d = h("span"); d.style.cssText = "display:inline-flex;gap:3px;align-items:center"; d.append(h("span", null, "도라표시"));
+  st.dora.forEach((t) => d.append(tileEl(t, "xs")));
+  info.append(d);
+  if (st.ura && st.ura.length) { const u = h("span"); u.style.cssText = d.style.cssText; u.append(h("span", null, "뒷도라표시")); st.ura.forEach((t) => u.append(tileEl(t, "xs"))); info.append(u); }
+  tb.append(info);
+  const order = ["E", "S", "W", "N"];
+  const ps = [...Array(rec.mode).keys()].sort((a, b) => order.indexOf(k.winds[a]) - order.indexOf(k.winds[b]));
+  const WT = waitsAt(S);
+  for (const p of ps) {
+    const box = h("div", "seat" + (cur && cur.p === p ? " act" : ""));
+    const who = h("div", "who");
+    const nm = h("div", "nm", rec.seats[p].name);
+    nm.append(h("span", "rel", WKO[k.winds[p]]));
+    if (p === k.dealer) nm.append(h("span", "badge dealer", "친"));
+    if (st.riichi[p]) nm.append(h("span", "badge", "리치"));
+    who.append(nm, h("div", "kind", rec.seats[p].kind === "ai" ? (rec.seats[p].name === st.models[p] ? "AI" : `AI · ${st.models[p] || "기준봇"}`) : "사람"));
+    const sc = h("div", "score", st.scores[p].toLocaleString());
+    who.append(sc);
+    box.append(who);
+    const mid = h("div", "mid");
+    // 강: 실제 탁처럼 6장씩 줄을 나눈다
+    const river = h("div", "river6");
+    let row = null;
+    st.rivers[p].forEach((x, i) => {
+      if (i % 6 === 0) { row = h("div", "rrow"); river.append(row); }
+      const e = tileEl(x.t, "sm", `${x.rc ? "side" : ""} ${x.ts ? "tg" : ""} ${x.cl ? "called" : ""}`);
+      if (st.last && st.last.p === p && st.last.i === i) e.classList.add("hl");
+      row.append(e);
+    });
+    if (!st.rivers[p].length) river.append(h("span", "hint", "(강)"));
+    const hand = h("div", "hand");
+    st.hands[p].forEach((t) => hand.append(tileEl(t, "sm")));
+    if (st.draws[p]) { hand.append(h("span", "gap")); hand.append(tileEl(st.draws[p], "sm", "hl")); }
+    const wc = waitChip(WT[p], p, (t) => tileEl(t, "xs"));
+    mid.append(hand); if (wc) mid.append(wc); mid.append(river);
+    box.append(mid);
+    const right = h("div", "melds");
+    if (st.kita[p]) right.append(kitaBox(st.kita[p], "xs"));
+    st.melds[p].forEach((m) => right.append(meldEl(m, "xs", { fromName: m.from != null ? rec.seats[m.from].name : null })));
+    box.append(right);
+    tb.append(box);
+  }
+  return tb;
+}
+
+function renderNow(st, cur) {
+  const box = h("div", "card now");
+  if (!cur) { box.append(h("div", "what", `${kr().label} 배패`)); box.append(h("div", "hint", "→ 키로 한 수씩 진행")); return box; }
+  const w = h("div", "what", describe(cur));
+  box.append(w);
+  if (isHuman(cur) && (cur.options || []).length > 1) { box.append(renderMyDecision(cur)); return box; }
+  if (cur.t === "decision") {
+    if (cur.options && cur.options.length > 1) {
+      const o = h("div", "opts");
+      cur.options.forEach((x) => o.append(h("span", x === cur.action ? "pick" : "", x)));
+      box.append(o);
+    }
+    if (cur.confidence != null) {
+      const cf = h("div", "conf"); cf.style.cssText = "height:4px;background:#eee9dd;border-radius:2px;overflow:hidden;margin-bottom:6px";
+      const i = h("i"); i.style.cssText = `display:block;height:100%;background:var(--accent);width:${cur.confidence}%`;
+      cf.append(i); box.append(h("div", "hint", `확신 ${cur.confidence}${cur.elapsed ? ` · ${cur.elapsed}s` : ""}`), cf);
+    }
+    if (cur.reasoning) box.append(h("div", "rs", cur.reasoning));
+    if (cur.error) box.append(h("div", "err", "오류: " + cur.error));
+  }
+  if (cur.t === "result") box.append(renderResult(cur.result, kr().events));
+  return box;
+}
+
+// 표시패 → 도라. 도라와 뒷도라를 한 줄씩
+function doraLine(r, events) {
+  const box = h("div", "doraline"), row = (label, inds) => {
+    const d = h("div", "dl"); d.append(h("span", "k", label));
+    inds.forEach((t) => { const p = h("span", "pair"); p.append(tileEl(t, "xs"), h("span", "ar", "→"), tileEl(doraOf(t, rec.mode === 3), "xs", "hl")); p.title = "표시패 → 도라"; d.append(p); });
+    return d;
+  };
+  box.append(row("도라", [...kr().dora, ...events.filter((e) => e.t === "dora").map((e) => e.tile)]));
+  if (r.ura && r.ura.length) {
+    const u = row("뒷도라", r.ura);
+    r.wins.forEach((w) => { const n = (w.yaku.find(([k]) => k === "뒷도라") || [0, 0])[1]; u.append(h("span", "hit" + (n ? " on" : ""), (r.wins.length > 1 ? w.name.split("(")[0] + " " : "") + (n ? `${n}장 맞음` : "맞은 패 없음"))); });
+    box.append(u);
+  } else box.append(h("div", "dl hint", r.wins.some((w) => w.yaku.some(([n]) => /리치/.test(n))) ? "뒷도라: 기록 없음" : "뒷도라: 리치한 화료가 아니라서 뒤집지 않음"));
+  return box;
+}
+function renderResult(r, events = []) {
+  const box = h("div");
+  if (r.type === "win") {
+    for (const w of r.wins) {
+      const b = h("div", "res-win"); b.style.marginTop = "8px";
+      b.append(h("div", "title", `${w.name} ${w.tsumo ? "쯔모" : "론"}`));
+      const hand = h("div", "tiles");
+      w.hand.forEach((x) => hand.append(tileEl(x, "sm")));
+      hand.append(h("span", null, " ")); hand.append(tileEl(w.win_tile, "sm", "hl"));
+      w.melds.forEach((m) => { hand.append(h("span", "hint", " " + MELD_KO[m.type])); m.tiles.forEach((x) => hand.append(tileEl(x, "xs"))); });
+      b.append(hand);
+      const y = h("div", "yaku");
+      splitKita(w.yaku, events.filter((e) => e.t === "kita" && e.p === w.player).length).forEach(([n, han]) => { const s = h("span"); s.append(n + " ", h("b", null, `${han}판`)); y.append(s); });
+      b.append(y);
+      b.append(h("div", "pts", `${w.han}판${w.han < 5 ? " " + w.fu + "부" : ""} ${w.points.toLocaleString()}점`));
+      b.append(h("div", "hint", "지불: " + Object.entries(w.payments).map(([k, v]) => `${k} ${v}`).join(" · ")));
+      box.append(b);
+    }
+  }
+  if (r.type === "win") box.append(doraLine(r, events));
+  const t = h("table", "delta");
+  r.deltas.forEach((d, p) => {
+    const tr = h("tr");
+    tr.append(h("td", null, pname(p)), h("td", d > 0 ? "plus" : d < 0 ? "minus" : "", d ? (d > 0 ? "+" : "") + d : "±0"));
+    t.append(tr);
+  });
+  box.append(t);
+  return box;
+}
+
+// ---------- 국별 점수 이동 · 순위 ----------
+
+// 오른쪽 탭
+const RTABS = [["log", "진행"], ["score", "점수 · 통계"], ["luck", "운"], ["wall", "패산"], ["time", "시간"]];
+let RTAB = "log";
+try { const v = localStorage.getItem("mahjong-ai-rec-tab"); if (RTABS.some(([k]) => k === v)) RTAB = v; } catch (e) {}
+function setTab(k) { RTAB = k; try { localStorage.setItem("mahjong-ai-rec-tab", k); } catch (e) {} renderTabs(); if (rec) { if (k === "log") renderEvents(); if (k === "luck") renderLuck(); if (k === "wall") renderWall(); } }
+function renderTabs() {
+  const has = { log: true, score: !rec || $("#flowCard").style.display !== "none", luck: !rec || $("#luckCard").style.display !== "none", wall: true, time: !rec || $("#timeCard").style.display !== "none" };
+  const show = has[RTAB] ? RTAB : "log";           // 이 패보에 없는 내용이면 진행을 보여 준다 (고른 탭은 그대로 기억)
+  const box = $("#rtabs"); box.innerHTML = "";
+  for (const [k, nm] of RTABS) {
+    const b = h("button", k === show ? "on" : "", nm); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", k === show);
+    b.disabled = !has[k]; if (!has[k]) b.title = "이 패보에는 없습니다"; b.onclick = () => setTab(k); box.append(b);
+  }
+  document.querySelectorAll(".rpane").forEach((e) => e.classList.toggle("on", e.dataset.tab === show));
+  document.documentElement.style.setProperty("--rtop", document.querySelector("header").offsetHeight + 14 + "px");
+}
+
+function renderFlow() {
+  const card = $("#flowCard");
+  if (!rec) { card.style.display = "none"; return; }
+  card.style.display = ""; card.innerHTML = "";
+  const n = rec.mode;
+  const done = rec.kyokus.filter((k) => k.scores_end).length;
+  const head = h("div", "flowhead");
+  head.append(h("b", null, "국별 점수 이동 · 순위"), h("span", "n", `${done}국`));
+  card.append(head);
+
+  const t = h("table", "flow");
+  const hr = h("tr"); hr.append(h("th", "k", "국"));
+  for (let p = 0; p < n; p++) { const th = h("th", null, rec.seats[p].name); th.title = rec.seats[p].name; hr.append(th); }
+  const thead = h("thead"); thead.append(hr); t.append(thead);
+  const tb = h("tbody");
+  let prevIdx = null;
+  const fmt = (d) => (d > 0 ? "+" : "") + d.toLocaleString();
+  rec.kyokus.forEach((k, i) => {
+    const tr = h("tr", (k.kyoku_index !== prevIdx ? "first" : "") + (i === K ? " cur" : ""));
+    const kc = h("td", "k");
+    if (k.kyoku_index !== prevIdx) kc.append(k.label.split(" ")[0]);
+    if (k.honba) kc.append(h("span", "hb", `${k.honba}본장`));
+    if (k.sticks) {   // 국 시작 때 쌓여 있던 공탁
+      const s = h("span", "stks"); for (let j = 0; j < k.sticks; j++) s.append(h("span", "stk")); kc.append(s);
+    }
+    tr.append(kc);
+    const riichi = new Set(k.events.filter((e) => e.t === "riichi").map((e) => e.p));
+    for (let p = 0; p < n; p++) {
+      const td = h("td");
+      if (!k.scores_end) td.append(h("span", "z", "…"));
+      else { const d = k.scores_end[p] - k.scores[p]; td.append(h("span", d > 0 ? "p" : d < 0 ? "m" : "z", fmt(d))); }
+      if (riichi.has(p)) { const s = h("span", "stks"); s.append(h("span", "stk")); td.append(s); }
+      tr.append(td);
+    }
+    tr.title = `${k.label} — ${k.result ? kyokuBrief(k.result) : "진행 중"}`;
+    tr.onclick = () => { K = i; S = -1; RD = null; render(); loadRD(); };
+    tb.append(tr);
+    prevIdx = k.kyoku_index;
+  });
+  t.append(tb);
+
+  // 최종 (끝난 대국) 또는 현재 점수
+  const tf = h("tfoot"), fr = h("tr");
+  if (rec.final) {
+    fr.append(h("td", "k", "최종"));
+    const byP = {}; rec.final.forEach((f) => (byP[f.player] = f));
+    for (let p = 0; p < n; p++) {
+      const f = byP[p], td = h("td");
+      td.append(f.score.toLocaleString());
+      const rk = h("span", "rk"); rk.append(h("b", null, `${f.rank}위`));
+      if (f.pt != null) rk.append(" ", h("span", f.pt >= 0 ? "p" : "m", (f.pt >= 0 ? "+" : "") + f.pt.toFixed(1)));
+      td.append(rk); fr.append(td);
+    }
+  } else {
+    const last = [...rec.kyokus].reverse().find((k) => k.scores_end);
+    fr.append(h("td", "k", "현재"));
+    for (let p = 0; p < n; p++) fr.append(h("td", null, last ? last.scores_end[p].toLocaleString() : "—"));
+  }
+  tf.append(fr); t.append(tf);
+  card.append(t);
+}
+
+// 울린 사람 기준 받아온 방향
+function sideOf(p, from) {
+  if (from == null) return null;
+  const n = rec.mode, rel = (from - p + n) % n;
+  return rel === n - 1 ? "left" : rel === 1 ? "right" : "across";
+}
+
+// ---------- 대국 통계: 리치 · 론 · 쯔모 · 방총 횟수 ----------
+
+function gameStats() {
+  const n = rec.mode;
+  const s = Array.from({ length: n }, () => ({ riichi: 0, ron: 0, tsumo: 0, dealin: 0, winPts: 0 }));
+  let done = 0;
+  for (const k of rec.kyokus) {
+    for (const e of k.events) if (e.t === "riichi") s[e.p].riichi++;   // 성립한 리치 (선언패로 방총하면 세지 않음)
+    const r = k.result;
+    if (!r) continue;
+    done++;
+    if (r.type !== "win") continue;
+    for (const w of r.wins) {
+      s[w.player][w.tsumo ? "tsumo" : "ron"]++;
+      s[w.player].winPts += w.points;
+    }
+    const w0 = r.wins[0];
+    if (!w0.tsumo) {   // 방총한 사람: 기록에 from 이 있으면 그것, 예전 패보는 점수가 가장 많이 준 사람
+      let loser = w0.from;
+      if (loser == null && r.deltas) {
+        const winners = new Set(r.wins.map((w) => w.player));
+        let min = 0;
+        r.deltas.forEach((d, p) => { if (!winners.has(p) && d < min) { min = d; loser = p; } });
+      }
+      if (loser != null) s[loser].dealin++;
+    }
+  }
+  return { s, done };
+}
+
+function renderStats() {
+  const card = $("#statCard");
+  if (!rec) { card.style.display = "none"; return; }
+  card.style.display = ""; card.innerHTML = "";
+  const { s, done } = gameStats();
+  const head = h("div", "flowhead");
+  head.append(h("b", null, "대국 통계"), h("span", "n", `${done}국 기준`));
+  card.append(head);
+  const t = h("table", "flow stat");
+  const hr = h("tr"); hr.append(h("th", "k", ""));
+  rec.seats.forEach((st) => { const th = h("th", null, st.name); th.title = st.name; hr.append(th); });
+  const thead = h("thead"); thead.append(hr); t.append(thead);
+  const tb = h("tbody");
+  const rows = [
+    ["리치", "riichi", "성립한 리치 (선언패로 방총하면 세지 않음)"],
+    ["론", "ron", "론 화료"],
+    ["쯔모", "tsumo", "쯔모 화료"],
+    ["방총", "dealin", "남의 론에 쏘인 횟수 (더블론은 1번)"],
+  ];
+  for (const [label, key, tip] of rows) {
+    const tr = h("tr"); tr.title = tip;
+    tr.append(h("td", "k", label));
+    const max = Math.max(...s.map((x) => x[key]));
+    s.forEach((x) => {
+      const v = x[key];
+      const cls = v === 0 ? "z" : key === "dealin" ? (v === max ? "m" : "") : (v === max ? "p" : "");
+      const td = h("td"); td.append(h("span", cls, String(v))); tr.append(td);
+    });
+    tb.append(tr);
+  }
+  // 참고: 화료율·방총률 (국 단위)
+  const tr = h("tr", "rate"); tr.append(h("td", "k", "화료/방총율"));
+  s.forEach((x) => tr.append(h("td", "rt", done ? `${Math.round((x.ron + x.tsumo) / done * 100)}% / ${Math.round(x.dealin / done * 100)}%` : "—")));
+  tb.append(tr);
+  t.append(tb);
+  card.append(t);
+}
+
+// ---------- AI 가 생각한 시간 (국별) ----------
+
+// 한 국에서 자리 p 의 AI 가 답하는 데 걸린 시간. 자동으로 둔 수(선택지 하나·자동 화료)는 모델을 부르지 않아 빠진다
+function aiTime(k, p) {
+  const o = { sec: 0, n: 0, max: 0, models: new Set() };
+  for (const e of k.events) if (e.t === "decision" && e.p === p && e.by === "ai" && e.elapsed != null) {
+    o.sec += e.elapsed; o.n++; o.max = Math.max(o.max, e.elapsed); if (e.model) o.models.add(e.model);
+  }
+  return o;
+}
+// 사람: 쯔모(또는 후로)한 뒤 그 차례의 행동을 고를 때까지. 고를 게 하나뿐인 수(리치 후 쯔모기리 등)는 AI 와 마찬가지로 뺀다
+function myTime(k, p) {
+  const o = { sec: 0, n: 0, max: 0, models: new Set() };
+  for (const e of k.events) if (e.t === "decision" && e.p === p && e.by === "human" && e.elapsed != null && e.options.length > 1) {
+    o.sec += e.elapsed; o.n++; o.max = Math.max(o.max, e.elapsed);
+  }
+  return o;
+}
+const secText = (s) => s < 60 ? `${s < 9.95 ? s.toFixed(1) : Math.round(s)}초` : `${Math.floor(Math.round(s) / 60)}분 ${Math.round(s) % 60}초`;
+
+// 국별 운: 서버가 패보로 계산한다 (모델 호출 없음). 펼쳐 둔 때만 불러온다
+let LUCKD = { key: null, data: null, err: null };
+addEventListener("storage", (e) => { if (e.key === LUCK_CFG_KEY) { LUCK_CFG = loadLuckCfg(); renderLuck(); } });      // 랭킹 창에서 비중을 바꾸면 바로 반영
+function renderLuck() {
+  const card = $("#luckCard");
+  if (!rec || !rec.kyokus.some((k) => k.result)) { card.style.display = "none"; return; }
+  card.style.display = ""; card.innerHTML = "";
+  const head = h("div", "flowhead");
+  head.append(h("b", null, "운 분석"), helpBtn(), h("span", "n", "50 = 평균"));
+  card.append(head);
+  if (RTAB !== "luck") return;            // 운은 서버 계산이 필요해서 볼 때만 부른다
+  const key = `${rec.id}:${rec.kyokus.length}:${rec.kyokus.filter((k) => k.result).length}`;
+  if (LUCKD.key !== key) {
+    LUCKD = { key, data: null, err: null };
+    api(`/api/records/${encodeURIComponent(rec.id)}/luck`).then((d) => { if (LUCKD.key === key) { LUCKD.data = d; renderLuck(); } })
+      .catch((e) => { if (LUCKD.key === key) { LUCKD.err = e.message; renderLuck(); } });
+  }
+  if (!LUCKD.data) { card.append(h("div", "hint", LUCKD.err ? "계산 실패: " + LUCKD.err : "계산 중…")); return; }
+  const W = luckEff(), D = LUCKD.data, t = h("table", "flow luck"), hr = h("tr"); hr.append(h("th", "k", "국"));
+  rec.seats.forEach((s) => hr.append(h("th", null, s.name)));
+  const thead = h("thead"); thead.append(hr); t.append(thead);
+  const tb = h("tbody"), sg = (x) => (x >= 0 ? "+" : "") + x.toFixed(1); let prevIdx = null;
+  rec.kyokus.forEach((k, i) => {
+    if (!k.result) return;
+    const tr = h("tr", (k.kyoku_index !== prevIdx ? "first" : "") + (i === K ? " cur" : ""));
+    const kc = h("td", "k"); if (k.kyoku_index !== prevIdx) kc.append(k.label.split(" ")[0]);
+    if (k.honba) kc.append(h("span", "hb", `${k.honba}본장`));
+    tr.append(kc);
+    D.kyokus[i].forEach((o) => {
+      const td = h("td"); const ix = luckIndex(o, W); td.append(luckPill(ix));
+      if (o.index != null) {
+        td.append(h("span", "sub", `${-o.deal.actual}향청 · 유효 ${sg(o.draw.diff)}`));
+        td.title = ["deal", "draw", "dora", "clutch"].map((x) => `${LUCK_KO[x]} ${o[x].score ?? "—"} — ${luckText(x, o[x])}`).join("\n");
+      }
+      if (o.points != null) {
+        td.append(h("span", "pts " + (o.points >= 0 ? "ptup" : "ptdn"), signPt(o.points)));
+        td.title += "\n점수 운: " + Object.keys(POINT_KO).filter((x) => o[x].n).map((x) => `${POINT_KO[x]} ${signPt(o[x].diff)}`).join(" · ");
+      }
+      tr.append(td);
+    });
+    tr.onclick = () => { K = i; S = -1; RD = null; render(); loadRD(); };
+    tb.append(tr); prevIdx = k.kyoku_index;
+  });
+  t.append(tb);
+  const tf = h("tfoot");
+  for (const [x, label] of [["index", "패 운"], ...Object.entries(LUCK_KO)]) {
+    const fr = h("tr", x === "index" ? "" : "li"); const kc = h("td", "k", label); if (LUCK_TIP[x]) kc.title = LUCK_TIP[x] + (W ? `\n비중 ${pctW(W[x])}` : ""); else kc.title = "비중: " + luckWText(); fr.append(kc);
+    D.total.forEach((o, p) => {
+      const td = h("td"), v = x === "index" ? luckIndex(o, W) : o[x].score; td.append(luckPill(v)); if (x !== "index") td.title = luckText(x, o[x]);
+      if (x === "clutch") td.append(h("span", "sub", `리치 ${rec.kyokus.reduce((a, k) => a + (k.result ? k.events.filter((e) => e.t === "riichi" && e.p === p).length : 0), 0)}회`));
+      fr.append(td);
+    });
+    tf.append(fr);
+  }
+  for (const [x, label] of [["points", "점수 운"], ...Object.entries(POINT_KO)]) {
+    const fr = h("tr", x === "points" ? "pt0" : "li"), kc = h("td", "k", label); if (LUCK_TIP[x]) kc.title = LUCK_TIP[x]; fr.append(kc);
+    D.total.forEach((o) => {
+      const td = h("td"), v = x === "points" ? o.points : o[x].n ? o[x].diff : null;
+      if (x === "points") td.append(luckPill(o.points_index));
+      td.append(h("span", v == null ? "z" : v >= 0 ? "ptup" : "ptdn", v == null ? "—" : (x === "points" ? " " : "") + signPt(v)));
+      if (x !== "points" && v != null) td.title = `실제 ${signPt(o[x].actual)}점 · 기대 ${signPt(o[x].expected)}점`;
+      fr.append(td);
+    });
+    tf.append(fr);
+  }
+  t.append(tf); card.append(t);
+  card.append(h("div", "hint", `패 운 비중: ${luckWText()} · 랭킹 화면의 ⚖ 버튼에서 바꿀 수 있습니다.`));
+  card.append(h("div", "hint", "동그라미 = 패 운(50이 평균), 그 아래 초록·빨강 = 운으로 얻거나 잃은 점수. 칸에 마우스를 올리면 근거가, ? 를 누르면 설명이 나옵니다."));
+}
+
+// ---------------------------------------------------------------- 패산
+// 배패 때 이미 정해져 있던 순서. 지금 보고 있는 시점에서 "울지 않았다면/울었다면" 누가 무엇을 뽑았을지 본다.
+let WFROM = null;                // 다음 쯔모를 누구부터로 볼지 {key, p} (시점을 옮기면 실제 차례로 돌아간다)
+const NEXT = (p) => (p + 1) % rec.mode;
+const CALL_GA = (t) => MELD_KO[t] + (t === "chi" ? "가" : "이");
+// idx 까지 진행했을 때: a = 뽑은 보통 쯔모 수, r = 뽑은 영상패 수, next = 아무도 안 울면 다음에 산에서 뽑는 자리
+function wallAt(idx) {
+  const evs = kr().events; let a = 0, r = 0, next = kr().dealer;
+  for (let i = 0; i <= idx && i < evs.length; i++) {
+    const e = evs[i];
+    if (e.t === "draw") { if (e.rinshan) r++; else a++; next = NEXT(e.p); }
+    else if (["discard", "call", "kan", "kita"].includes(e.t)) next = NEXT(e.p);
+  }
+  return { a, r, next };
+}
+function wallWhatIf(w) {
+  const evs = kr().events, ev = S >= 0 ? evs[S] : null, T = (t) => tileEl(t, "xs"), box = h("div", "whatif");
+  const later = (from, rin) => evs.slice(from).find((e) => e.t === "draw" && !!e.rinshan === !!rin);
+  const say = (...x) => { const d = h("div"); d.append(...x); box.append(d); };
+  if (!ev) return null;
+  if (ev.t === "call") {
+    const b = wallAt(S - 1), t = w.live[b.a], real = later(S + 1);
+    if (!t || b.a + b.r >= w.live.length) say(`${pname(ev.p)}의 ${CALL_GA(ev.type)} 없었다면 그대로 유국이었습니다.`);
+    else {
+      say(`${CALL_GA(ev.type)} 없었다면 → ${pname(NEXT(ev.from))} 가 `, T(t), " 를 뽑았습니다.");
+      if (real) say(`실제로는 → 그 패를 ${pname(real.p)} 가 뽑았습니다.`);
+    }
+    return box;
+  }
+  if (ev.t === "kan" || ev.t === "kita") {
+    const b = wallAt(S - 1), nm = ev.t === "kita" ? "북 뽑기로" : MELD_KO[ev.type] + "으로";
+    if (w.rinshan[b.r]) say(`${nm} 뽑은 영상패 `, T(w.rinshan[b.r]));
+    const cut = w.live[w.live.length - 1 - b.r];
+    if (cut) say("대신 산 맨 끝에서 빠진 패(아무도 못 뽑음) ", T(cut));
+    return box;
+  }
+  if (ev.t === "decision") {
+    // 이 판단 직전 시점에서, 고를 수 있었던 울기마다 다음에 산에서 뽑는 사람이 어떻게 달라지는지
+    const calls = [...new Set(ev.options.map((o) => o.split(" ")[0]).filter((v) => v === "chi" || v === "pon"))];
+    const b = wallAt(S), t = w.live[b.a], got = ev.action.split(" ")[0];
+    if (ev.phase === "react" && t && b.a + b.r < w.live.length) {
+      if (ev.options.includes("pass")) say(`패스${got === "pass" ? "(실제 선택)" : "했다면"} → 다음 쯔모는 ${pname(b.next)} `, T(t));
+      calls.forEach((v) => say(`${actKo(v)}${got === v ? "(실제 선택)" : "했다면"} → 같은 패 `, T(t), ` 를 ${pname(NEXT(ev.p))} 가 뽑습니다`));
+    }
+    const kans = ev.options.filter((o) => /^(minkan|ankan|kakan|kita)\b/.test(o));
+    if (kans.length && w.rinshan[b.r]) say(`${[...new Set(kans.map((o) => actKo(o.split(" ")[0])))].join(" · ")}${kans.includes(ev.action) ? "(실제 선택)" : "했다면"} → 영상패는 `, T(w.rinshan[b.r]));
+    return box.childNodes.length ? box : null;
+  }
+  return null;
+}
+function renderWall() {
+  const card = $("#wallCard"); card.innerHTML = "";
+  if (!rec || RTAB !== "wall") return;
+  const head = h("div", "flowhead"); head.append(h("b", null, "패산"), h("span", "n", "배패 때 정해져 있던 순서")); card.append(head);
+  const w = kr().wall;
+  if (!w) {
+    const live = !rec.final && rec.tile_mode === "random";
+    card.append(h("p", "hint", live ? "진행 중인 대국의 패산은 볼 수 없습니다. 대국이 끝나면 여기에 공개됩니다."
+      : "이 국에는 패산 기록이 없습니다 (이 기능이 생기기 전의 대국이거나, 패를 직접 입력한 국)."));
+    return;
+  }
+  const box = h("div", "wl"), { a, r, next } = wallAt(S), end = w.live.length - r;      // 영상패를 뽑은 만큼 맨 끝은 못 뽑는다
+  const over = !!(S >= 0 && kr().events[S].t === "result");
+  const wi = wallWhatIf(w); if (wi) box.append(wi);
+  // 앞으로의 쯔모
+  const key = `${rec.id}:${K}:${S}`, from = WFROM && WFROM.key === key ? WFROM.p : next;
+  const h1 = h("h4", null, over ? "국이 더 이어졌다면" : "이대로 아무도 울거나 깡하지 않으면"); h1.append(h("span", "hint", `남은 ${Math.max(0, end - a)}장`)); box.append(h1);
+  const row = h("div", "fromrow"), seg = h("span", "seg"); row.append(h("span", "hint", "다음 쯔모를"), seg, h("span", "hint", "부터"));
+  rec.seats.forEach((s, p) => { const b = h("button", p === from ? "on" : "", s.name + (p === next ? " ✓" : "")); b.title = p === next ? "실제 차례" : `${s.name} 가 다음에 뽑는다면 (예: 누가 울어서 순서가 바뀐 경우)`; b.onclick = () => { WFROM = { key, p }; renderWall(); }; seg.append(b); });
+  box.append(row);
+  for (let i = 0; i < rec.mode; i++) {
+    const p = (viewSeat() + i) % rec.mode, ln = h("div", "lane" + (p === from ? " first" : "")), ts = h("div", "tiles");
+    const who = h("div", "who", rec.seats[p].name); who.title = pname(p);
+    for (let j = a + ((p - from + rec.mode) % rec.mode); j < end; j += rec.mode) ts.append(tileEl(w.live[j], "xs"));
+    if (!ts.childNodes.length) ts.append(h("span", "hint", "더 뽑을 패 없음"));
+    ln.append(who, ts); box.append(ln);
+  }
+  // 왕패
+  box.append(h("h4", null, "왕패"));
+  const dl = (k, list, used) => { const d = h("div", "rowk full"), ts = h("div", "tiles"); list.forEach((t, i) => { const c = h("span", i < used ? "" : "dead"); c.append(tileEl(t, "xs")); ts.append(c); }); d.append(h("span", "k", k), ts); box.append(d); };
+  const nd = kr().dora.length + kr().events.slice(0, S + 1).filter((e) => e.t === "dora").length;
+  dl("영상패", w.rinshan, r); dl("도라 표시패", w.dora, nd); dl("뒷도라 표시패", w.ura, nd);
+  box.append(h("div", "hint", "흐린 패는 지금 시점까지 쓰이지 않은 것입니다."));
+  // 전체 순서와 실제로 뽑은 사람
+  const h3 = h("h4", null, "쯔모 산 전체"); h3.append(h("span", "hint", "아래 글자 = 실제로 뽑은 사람")); box.append(h3);
+  const real = kr().events.filter((e) => e.t === "draw" && !e.rinshan), all = h("div", "tiles full");
+  const rAll = kr().events.filter((e) => e.t === "draw" && e.rinshan).length;
+  w.live.forEach((t, i) => { const c = h("span", "c " + (i < a ? "used" : i >= w.live.length - rAll ? "dead" : i === a ? "next" : "")); c.append(tileEl(t, "xs"), h("span", "w", real[i] ? rec.seats[real[i].p].name.slice(0, 2) : "·")); c.title = `${i + 1}번째${real[i] ? " · " + pname(real[i].p) + " 가 뽑음" : i >= w.live.length - rAll ? " · 영상패 때문에 못 뽑는 패" : " · 안 뽑힌 패"}`; all.append(c); });
+  box.append(all); card.append(box);
+}
+
+function renderTimes() {
+  const card = $("#timeCard");
+  const isAi = (p) => rec.seats[p].kind === "ai";
+  // 고민 시간이 기록된 사람 자리(새 대국부터)를 앞에, AI 를 뒤에
+  const mine = rec ? rec.seats.map((s, p) => p).filter((p) => !isAi(p) && rec.kyokus.some((k) => myTime(k, p).n)) : [];
+  const ais = rec ? [...mine, ...rec.seats.map((s, p) => p).filter(isAi)] : [];
+  if (!ais.length) { card.style.display = "none"; return; }
+  card.style.display = ""; card.innerHTML = "";
+  const head = h("div", "flowhead");
+  head.append(h("b", null, mine.length ? "고민 시간" : "AI 생각 시간"), h("span", "n", "국별 합계"));
+  card.append(head);
+  const hasPlay = rec.kyokus.some((k) => k.play_seconds != null);
+  if (hasPlay) {
+    const eb = h("button", null, "✏ 플레이 시간 고치기"), r0 = rec; eb.style.cssText = "margin-left:auto;font-size:12px;padding:3px 9px";
+    eb.onclick = () => playTimeDialog(r0.id, (r) => {
+      r0.play_seconds = r.play_seconds; r.kyokus.forEach((k, i) => { if (r0.kyokus[i] && k.play_seconds != null) r0.kyokus[i].play_seconds = k.play_seconds; });
+      if (rec === r0) render(); loadList();
+    });
+    head.append(eb);
+  }
+  const t = h("table", "flow time"), hr = h("tr"); hr.append(h("th", "k", "국"));
+  ais.forEach((p) => { const s = rec.seats[p], th = h("th", null, s.name); th.title = s.model && s.model !== s.name ? `${s.name} · ${s.model}` : s.name; hr.append(th); });
+  if (hasPlay) { const th = h("th", null, "플레이"); th.title = "이 국의 플레이 시간 (상가가 버린 뒤 내가 뽑기 전, 국과 국 사이는 뺌)"; hr.append(th); }
+  const thead = h("thead"); thead.append(hr); t.append(thead);
+  const tb = h("tbody"), sum = {};
+  ais.forEach((p) => (sum[p] = { sec: 0, n: 0, max: 0 }));
+  let prevIdx = null;
+  const cell = (o, tip, me) => {
+    const td = h("td");
+    if (!o.n) { td.append(h("span", "z", "—")); return td; }
+    td.append(secText(o.sec), h("span", "sub", `${o.n}수 · 평균 ${secText(o.sec / o.n)}`));
+    td.title = `${me ? "고민한" : "모델을 부른"} ${o.n}번 합계 ${secText(o.sec)} · 가장 오래 걸린 수 ${secText(o.max)}${tip || ""}`;
+    return td;
+  };
+  rec.kyokus.forEach((k, i) => {
+    const tr = h("tr", (k.kyoku_index !== prevIdx ? "first" : "") + (i === K ? " cur" : ""));
+    const kc = h("td", "k"); if (k.kyoku_index !== prevIdx) kc.append(k.label.split(" ")[0]);
+    if (k.honba) kc.append(h("span", "hb", `${k.honba}본장`));
+    tr.append(kc);
+    ais.forEach((p) => {
+      const o = isAi(p) ? aiTime(k, p) : myTime(k, p), s = sum[p]; s.sec += o.sec; s.n += o.n; s.max = Math.max(s.max, o.max);
+      tr.append(cell(o, o.models.size ? ` · ${[...o.models].join(" → ")}` : "", !isAi(p)));
+    });
+    if (hasPlay) tr.append(h("td", "pt", k.play_seconds != null ? secText(k.play_seconds) : "—"));
+    tr.onclick = () => { K = i; S = -1; RD = null; render(); loadRD(); };
+    tb.append(tr); prevIdx = k.kyoku_index;
+  });
+  t.append(tb);
+  const tf = h("tfoot"), fr = h("tr"); fr.append(h("td", "k", "합계"));
+  ais.forEach((p) => fr.append(cell(sum[p], "", !isAi(p))));
+  if (hasPlay) fr.append(h("td", "pt", secText(rec.play_seconds || 0)));
+  tf.append(fr); t.append(tf); card.append(t);
+  if (mine.length) card.append(h("div", "hint", "내 시간은 쯔모패가 손에 들어온 뒤(또는 울은 뒤) 버리거나 다른 행동을 고를 때까지입니다. 퐁·치를 할지 고민한 시간과 리치 후 쯔모기리는 빠집니다."));
+  card.append(h("div", "hint", (mine.length ? "AI 시간은 " : "") + "모델에 물어보고 답을 받기까지 걸린 시간입니다. 선택지가 하나뿐이거나 자동 화료한 수는 모델을 부르지 않아 빠집니다."));
+}
+
+function renderEvents() {
+  const box = $("#events"); box.innerHTML = "";
+  const only = $("#onlyAI").checked;
+  const onlyMine = $("#onlyMine").checked;
+  const start = h("div", "ev" + (S === -1 ? " on" : ""));
+  start.append(h("span", "i", "0"), h("span", null, `${kr().label} 배패`));
+  start.onclick = () => go(-1);
+  box.append(start);
+  kr().events.forEach((ev, i) => {
+    if (only && !isAiDecision(ev) && ev.t !== "result") return;
+    if (onlyMine && !(isHuman(ev) && ev.options.length > 1) && ev.t !== "result") return;
+    if (ev.t === "decision" && !only && ev.auto && ev.by === "ai" && ev.options.length === 1) return; // 선택지 1개 자동은 숨김
+    let cls = "ev";
+    if (ev.t === "decision") cls += " evdec" + (ev.by === "ai" ? " ai" : "");
+    else if (ev.t === "result") cls += " res";
+    else if (ev.t === "draw" || ev.t === "dora") cls += " minor";
+    if (i === S) cls += " on";
+    if (isHuman(ev) && ev.options.length > 1) cls += " mine";
+    const e = h("div", cls);
+    const body = h("span");
+    if (ev.t === "decision") {
+      body.append(h("b", null, describe(ev)));
+      if (ev.reasoning && !ev.auto) body.append(h("span", "why", ev.reasoning));
+      if (isHuman(ev) && RD) {
+        const rv = RD.reviews[String(i)], ck = RD.checks[String(i)];
+        if (rv || ck) {
+          const line = h("span", "why");
+          if (rv && rv.verdict) line.append(h("span", "vd " + VCLS[rv.verdict], rv.verdict), " ");
+          (ck || []).forEach((n) => line.append(h("span", "chk-note", "⚠ " + n)));
+          body.append(line);
+        }
+      }
+    } else body.append(describe(ev));
+    e.append(h("span", "i", String(i + 1)), body);
+    e.onclick = () => go(i);
+    box.append(e);
+  });
+  // 진행 목록 안에서만 스크롤 (scrollIntoView 는 페이지 전체를 끌어내려서 판이 화면 밖으로 밀린다)
+  const on = box.querySelector(".ev.on");
+  if (on) {
+    const top = on.offsetTop, bottom = top + on.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top - 8;
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 8;
+  }
+}
+
+// ---------------------------------------------------------------- 복기 (내 판단 평가)
+function renderCoachBar() {
+  const bar = h("div", "coachbar");
+  if (!RD) { bar.append(h("span", "hint", "복기 데이터 불러오는 중…")); return bar; }
+  const n = RD.human.length;
+  if (!n) { bar.append(h("span", "hint", "이 국에는 평가할 사람의 판단이 없습니다")); return bar; }
+  const reviewed = RD.human.filter((i) => RD.reviews[String(i)]).length;
+  const flagged = RD.human.filter((i) => RD.checks[String(i)]).length;
+  bar.append(h("b", null, "복기"), h("span", "hint", `내 판단 ${n}개 · 자동 점검 ⚠ ${flagged}개 · AI 평가 ${reviewed}/${n}`));
+  const sum = h("span", "sum");
+  const counts = {};
+  RD.human.forEach((i) => { const r = RD.reviews[String(i)]; if (r && r.verdict) counts[r.verdict] = (counts[r.verdict] || 0) + 1; });
+  Object.keys(VCLS).forEach((v) => { if (counts[v]) sum.append(h("span", "vd " + VCLS[v], `${v} ${counts[v]}`)); });
+  bar.append(sum);
+  if (coachRun) {
+    bar.append(h("span", "spin"), h("span", null, `평가 중 ${coachRun.done}/${coachRun.total}`));
+    const stop = h("button", null, "중지"); stop.onclick = () => { coachRun.stop = true; };
+    bar.append(stop);
+  } else {
+    const all = h("button", "primary", "이 국 내 판단 전부 평가");
+    all.onclick = () => coachBatch(RD.human);
+    const fl = h("button", null, "⚠ 표시된 것만 평가");
+    fl.disabled = !flagged;
+    fl.onclick = () => coachBatch(RD.human.filter((i) => RD.checks[String(i)]));
+    bar.append(all, fl);
+    const go1 = h("button", null, "다음 ⚠/평가로 ▶");
+    go1.title = "다음 '자동 점검' 또는 '아쉬움·나쁨' 판단으로 이동";
+    go1.onclick = () => {
+      const bad = (i) => RD.checks[String(i)] || ["아쉬움", "나쁨"].includes((RD.reviews[String(i)] || {}).verdict);
+      const nx = RD.human.find((i) => i > S && bad(i));
+      nx === undefined ? toast("이후에 표시된 판단이 없습니다") : go(nx);
+    };
+    bar.append(go1);
+  }
+  return bar;
+}
+
+async function coachBatch(list) {
+  const model = $("#coachModel").value;
+  if (!model) return toast("코치로 쓸 모델이 없습니다 (models.toml)");
+  const todo = list.filter((i) => !RD.reviews[String(i)]);
+  if (!todo.length) return toast("이미 모두 평가했습니다");
+  coachRun = { done: 0, total: todo.length, stop: false };
+  render();
+  const id = rec.id, k = K;
+  for (const i of todo) {
+    if (coachRun.stop || !rec || rec.id !== id || K !== k) break;
+    try {
+      const r = await api(`/api/records/${id}/review`, { kyoku: k, index: i, model });
+      if (r.error) { toast(`평가 실패: ${r.error}`); break; }
+      RD.reviews[String(i)] = r;
+    } catch (e) { toast(e.message); break; }
+    coachRun.done++;
+    render();
+  }
+  coachRun = null;
+  await loadRD();
+}
+
+async function coachOne(i, again) {
+  const model = $("#coachModel").value;
+  if (!model) return toast("코치로 쓸 모델이 없습니다 (models.toml)");
+  const key = String(i);
+  RD.reviews[key] = { pending: true };
+  render();
+  try {
+    const r = await api(`/api/records/${rec.id}/review`, { kyoku: K, index: i, model });
+    if (r.error) { delete RD.reviews[key]; toast("평가 실패: " + r.error); }
+    else RD.reviews[key] = r;
+  } catch (e) { delete RD.reviews[key]; toast(e.message); }
+  render();
+  loadRD();
+}
+
+function renderMyDecision(cur) {
+  const box = h("div");
+  const key = `${rec.id}:${K}:${S}`;
+  const chosen = h("div", "chosen");
+  const [verb, arg] = cur.action.split(" ");
+  chosen.append("실제 선택: ");
+  if (arg && /^[0-9][mpsz]$/.test(arg)) chosen.append(tileEl(arg, "sm"), " ");
+  chosen.append(h("span", null, actKo(cur.action)));
+  if (cur.elapsed != null && cur.phase === "self" && cur.options.length > 1) chosen.append(h("span", "hint", `  ⏱ ${secText(cur.elapsed)} 고민`));
+  box.append(chosen);
+  const ck = RD && RD.checks[String(S)];
+  if (ck) { const l = h("div"); ck.forEach((n) => l.append(h("span", "chk-note", "⚠ " + n))); box.append(l); }
+
+  // AI 코치 평가
+  const rv = RD && RD.reviews[String(S)];
+  const card = h("div", "review");
+  if (rv && rv.pending) { card.append(h("span", "spin"), " 코치가 보는 중…"); }
+  else if (rv && rv.verdict) {
+    const hd = h("div", "hd");
+    hd.append(h("span", "vd " + VCLS[rv.verdict], rv.verdict), h("span", null, "최선:"), h("span", "best", rv.best || "-"));
+    hd.append(h("span", "hint", `${rv.model} · ${rv.elapsed}s`));
+    const again = h("button", null, "다시 평가"); again.onclick = () => coachOne(S, true);
+    hd.append(again);
+    card.append(hd);
+    if (rv.reasoning) card.append(h("div", "rs", rv.reasoning));
+    if (rv.lesson) card.append(h("div", "lesson", "💡 " + rv.lesson));
+  } else {
+    const b = h("button", "primary", "AI 코치에게 평가받기");
+    b.onclick = () => coachOne(S);
+    card.append(b, h("span", "hint", "  그 시점 정보로만 평가합니다 (결과론 없음)"));
+  }
+  box.append(card);
+
+  // 그 시점 계산 정보
+  const calc = h("div"); calc.style.marginTop = "10px";
+  const d = decCache[key];
+  if (!d) {
+    calc.append(h("span", "hint", "계산 정보 불러오는 중…"));
+    api(`/api/records/${rec.id}/decision?kyoku=${K}&index=${S}`)
+      .then((x) => { decCache[key] = x; if (`${rec.id}:${K}:${S}` === key) render(); })
+      .catch((e) => { decCache[key] = { error: e.message }; render(); });
+  } else if (d.error) calc.append(h("div", "err", d.error));
+  else {
+    calc.append(h("h2", null, "그 시점 계산 정보"));
+    const inner = h("div");
+    renderCalcInto(inner, d, { noActions: true });
+    calc.append(inner);
+  }
+  box.append(calc);
+  return box;
+}
+
+function go(s) {
+  const max = kr().events.length - 1;
+  S = Math.max(-1, Math.min(max, s));
+  render();
+}
+function jumpDecision(dir) {
+  const evs = kr().events;
+  for (let i = S + dir; i >= 0 && i < evs.length; i += dir) if (isAiDecision(evs[i])) return go(i);
+  toast(dir > 0 ? "이후 AI 판단이 없습니다" : "이전 AI 판단이 없습니다");
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!rec || ["INPUT", "SELECT", "TEXTAREA"].includes((document.activeElement || {}).tagName) && document.activeElement.type !== "range") return;
+  if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? jumpDecision(1) : go(S + 1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? jumpDecision(-1) : go(S - 1); }
+  else if (e.key === "Home") go(-1);
+  else if (e.key === "End") go(kr().events.length - 1);
+  else if (e.key === "PageDown" && K < rec.kyokus.length - 1) { K++; S = -1; RD = null; render(); loadRD(); }
+  else if (e.key === "PageUp" && K > 0) { K--; S = -1; RD = null; render(); loadRD(); }
+});
+$("#onlyAI").onchange = renderEvents;
+$("#onlyMine").onchange = renderEvents;
+mountTileControls($("#tileCtl"), () => rec && render());
+
+(async function init() {
+  try { models = await api("/api/models"); } catch (e) { models = []; }
+  const cm = $("#coachModel");
+  let saved = null; try { saved = localStorage.getItem("mahjong-ai-coach"); } catch (e) {}
+  models.filter((m) => m.provider !== "baseline").forEach((m) => { const o = h("option", null, m.name); o.value = m.name; cm.append(o); });
+  if (!cm.options.length) { const o = h("option", null, "(사용 가능한 모델 없음)"); o.value = ""; cm.append(o); }
+  if (saved && [...cm.options].some((o) => o.value === saved)) cm.value = saved;
+  cm.onchange = () => { try { localStorage.setItem("mahjong-ai-coach", cm.value); } catch (e) {} };
+  await loadList();
+  const m = new URLSearchParams(location.hash.slice(1));
+  if (m.get("id")) {
+    const s = m.get("s");
+    openRecord(m.get("id"), +(m.get("k") || 0), s === "end" ? "end" : +(s ?? -1));
+  }
+})();
+renderTabs();
+document.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = () => MJ.go(b.dataset.nav)));
+$("#back").onclick = () => { rec = null; showList(); loadList(); };
+api("/api/game").then((g) => { if (g && !g.over) $("#navTable").style.display = ""; }).catch(() => {});
+$("#exp").onclick = async () => {
+  const z = await MJ.exportZip(); if (!z) return toast("내보낼 끝난 대국이 없습니다");
+  const d = new Date(), n = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; await saveFile(new Blob([z], { type: "application/zip" }), `mahjong_records_${n}.zip`);
+};
+$("#imp").onclick = () => $("#impf").click();
+$("#impf").onchange = async () => {
+  const f = $("#impf").files[0]; $("#impf").value = ""; if (!f) return;
+  const r = JSON.parse(new TextDecoder().decode((await MJ.importFile(await f.arrayBuffer())).body)); await loadList();
+  toast(r.added || r.skipped ? `패보 ${r.added}개를 가져왔습니다${r.skipped ? ` (이미 있던 ${r.skipped}개는 건너뜀)` : ""}` : "패보가 들어 있는 파일이 아닙니다");
+};
+</script>
+</body>
+</html>
