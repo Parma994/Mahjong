@@ -193,7 +193,10 @@ let HTS = 1.1;                   // 내 손패의 패 배율 (--ts). 패 너비 
 function sizeHand() {
   const W = innerWidth - MJ.inset.l - MJ.inset.r, w = Math.min(HAND_W[HAND_SIZE] || 38, (W - 144) / 14 - 1);
   HTS = w / 34; const D = document.documentElement.style;
-  D.setProperty("--hts", HTS); D.setProperty("--dock", Math.round(46 * HTS + 10 + Math.max(4, MJ.inset.b * 0.55)) + "px");
+  D.setProperty("--hts", HTS); 
+  // 손패 줄 아래 여백. 화면 끝에서 시작한 손가락은 iOS 가 가져가므로(가로: 홈으로, 세로: 뒤로) 손패를 그 구역 위에 둔다
+  const pad = MJ.turned ? 14 : Math.max(6, MJ.inset.b);
+  D.setProperty("--pad", pad + "px"); D.setProperty("--dock", Math.round(46 * HTS + 8 + pad) + "px");
 }
 const faceOf = (name) => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(name); return m ? [m[1], m[2]] : [name.slice(0, 1), name]; };
 function seatCard(p, badges) {
@@ -221,7 +224,7 @@ window.addEventListener("pointerdown", (e) => { if (!(e.target.closest && e.targ
 function updDora() {
   const box = $("#dora"); if (!box) return; box.innerHTML = ""; if (!G || !G.dora) return;
   const W = wallLayout(G), l = DEALING && !DEAL.diced ? [] : G.dora.filter((_, i) => !HIDE.has("ind-" + W.dead[W.R + i]));
-  if (l.length) box.append(h("span", null, "도라 표시")); l.forEach((t) => box.append(tileEl(t, "sm")));
+  box.classList.toggle("many", l.length > 3); if (l.length) box.append(h("span", null, "도라 표시")); l.forEach((t) => box.append(tileEl(t, "sm")));
 }
 // 내 점봉 판을 연다/닫는다 (탁을 다시 그리지 않고)
 function setTray(mode) {
@@ -1076,14 +1079,7 @@ async function animResult() {
     await sleep(300);
     // 내가 리치로 화료했으면 뒷도라는 내가 직접 깐다 (직접 조작일 때). 아니면 화료한 AI 가 자동으로
     const iFlip = manual() && r.wins.some((w) => w.player === me) && G.players[me].riichi;
-    if (iFlip) await manualUra();
-    else {
-      for (const e of document.querySelectorAll(".face.ura")) {
-        e.classList.remove("hidden-until"); e.classList.add("flipin", "glow");
-        await sleep(380);
-      }
-    }
-    await sleep(500);
+    await uraPanel(iFlip);
   }
   const flows = flowsOf(r);
   const mine = manual() ? flows.filter((f) => f[0] === me) : [];
@@ -1098,48 +1094,37 @@ async function animResult() {
   await sleep(250);
 }
 
-// 뒷도라 직접 까기: 도라 표시패 아래의 엎어진 패가 빛나고, 누르면 한 장씩 뒤집힌다. 다 까면 다음으로.
-function manualUra() {
-  const ids = [...document.querySelectorAll(".face.ura")].map((e) => e.id).filter(Boolean);
-  const done = new Set();
-  // 뒷도라가 확대한 내 손패에 반쯤 가려질 수 있다 → 손가락이 닿은 곳 가까이(56px)의 안 깐 패를 깐다
-  let near = null;
-  return new Promise((resolve0) => {
-    const resolve = () => { window.removeEventListener("click", near, true); resolve0(); };
-    near = (ev) => {
-      if (ev.target.closest && ev.target.closest("button, a, input, select, dialog")) return;
-      let best = null, d = 56;
-      ids.forEach((id) => {
-        const e = done.has(id) ? null : document.getElementById(id); if (!e || !e.classList.contains("pick")) return;
-        const r = e.getBoundingClientRect(), x = Math.hypot(ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2);
-        if (x < d) { d = x; best = e; }
-      });
-      if (best) { ev.stopPropagation(); ev.preventDefault(); flip(best); }
+// 뒷도라: 왕패가 맞은편이나 옆에 있으면 산에 가려 안 보인다 → 어느 자리에 있든 표시패와 그 밑의 패를 내 앞으로 크게 가져와서 깐다.
+// mine 이면 내가 눌러서 한 장씩, 아니면 차례로 저절로 뒤집힌다. 위 = 도라 표시패, 아래 = 뒷도라 표시패
+function uraPanel(mine) {
+  const W = wallLayout(G), n = G.ura.length, box = h("div", "urap" + (mine ? " mine" : "")), row = h("div", "ucols"), ttl = h("div", "ut"), done = new Set(), cols = [];
+  const who = G.result.wins.filter((w) => G.players[w.player].riichi).map((w) => G.players[w.player].name).join(" · ");
+  const say = () => { ttl.innerHTML = ""; ttl.append(h("b", null, "뒷도라"), mine ? (done.size < n ? ` 눌러서 까세요${n > 1 ? ` (남은 ${n - done.size}장)` : ""}` : "") : ` ${who}`); };
+  G.ura.forEach((t, i) => {
+    const c = h("button", "ucol" + (mine ? " pick" : "")), d = tileEl(G.dora[i], ""), u = tileEl(t, ""), f = h("div", "uflip"), bk = h("div", "uback");
+    f.append(bk, u); c.append(d, f); row.append(c); cols.push(c);
+  });
+  box.append(ttl, row); say(); document.body.append(box);
+  // 왕패에서 내 앞으로 날아온다
+  const ms = 420 * SPEED;
+  cols.forEach((c, i) => {
+    const src = document.getElementById("ura-" + W.dead[W.R + i]), a = src && rectC(src), b = c.getBoundingClientRect();
+    if (a) c.animate([{ transform: `translate(${a.x - b.left - b.width / 2}px, ${a.y - b.top - b.height / 2}px) scale(.35)`, opacity: .5 }, { transform: "none", opacity: 1 }], { duration: ms, easing: "cubic-bezier(.2,.8,.3,1)", delay: i * 60 * SPEED, fill: "backwards" });
+  });
+  SFX.tile();
+  return new Promise((resolve) => {
+    const finish = async () => {
+      await sleep(1100);                       // 다 깐 것을 볼 시간
+      document.querySelectorAll(".face.ura").forEach((e) => e.classList.remove("hidden-until"));      // 산에도 깐 채로 둔다
+      box.classList.add("out"); setTimeout(() => box.remove(), 220); resolve();
     };
-    window.addEventListener("click", near, true);
-    const flip = async (e) => {
-      if (done.has(e.id)) return;
-      done.add(e.id);
-      e.classList.remove("pick"); e.onclick = null;
-      e.classList.add("flipout"); await sleep(200);
-      e.classList.remove("flipout", "facedown"); e.classList.add("flipin", "glow");
-      if (done.size === ids.length) {
-        setHint(null); TASK_SYNC = null;
-        await sleep(450);
-        resolve();
-      } else setHint(`<b>뒷도라</b>: 남은 ${ids.length - done.size}장도 눌러서 까세요`);
+    const flip = (i) => {
+      if (done.has(i)) return;
+      done.add(i); cols[i].classList.remove("pick"); cols[i].classList.add("open"); SFX.tile(); say();
+      if (done.size === n) finish();
     };
-    // 화면이 다시 그려져도 깐 것/안 깐 것을 되살린다
-    const mark = () => ids.forEach((id) => {
-      const e = document.getElementById(id); if (!e) return;
-      e.classList.remove("hidden-until");
-      if (done.has(id)) { e.classList.remove("facedown", "pick"); return; }
-      e.classList.add("facedown", "pick");
-      e.onclick = () => flip(e);
-    });
-    TASK_SYNC = mark;
-    mark();
-    setHint(`<b>뒷도라</b>를 직접 까세요 — 도라 표시패 아래에서 빛나는 패를 누르세요 (${ids.length}장)`);
+    if (mine) cols.forEach((c, i) => (c.onclick = () => flip(i)));
+    else (async () => { await sleep(600); for (let i = 0; i < n; i++) { flip(i); await sleep(420); } })();
   });
 }
 

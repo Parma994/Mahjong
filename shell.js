@@ -40,7 +40,7 @@
     flush: () => ready.then(() => send({ flush: true })),
     exportZip: (ids) => ready.then(() => send({ export: ids || null })).then((r) => r.body),
     importFile: (buf) => ready.then(() => send({ method: "POST", url: "/api/phone/import", body: buf }, [buf])),
-    go(path) { const [p, hash] = path.split("#"), k = p.split("?")[0].replace(/^\//, "").replace(/\.html$/, ""); page.contentWindow.location.href = (PAGES[k] || "home.html") + (hash ? "#" + hash : ""); },
+    go(path) { const [p, hash] = path.split("#"), k = p.split("?")[0].replace(/^\//, "").replace(/\.html$/, ""); page.contentWindow.location.replace(new URL((PAGES[k] || "home.html") + (hash ? "#" + hash : ""), location.href).href); },      // replace: 이동 기록을 안 남겨야 화면 가장자리에서 민 손가락이 iOS 의 '뒤로 가기' 가 되지 않는다
     offline: "none",          // none → saving → ready
     onoffline: null,
   };

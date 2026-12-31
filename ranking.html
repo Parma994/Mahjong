@@ -169,7 +169,7 @@ main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 4
 <script>
 let DATA = null;
 // 랭킹 안에서 사람은 '👤 이름' 으로 구분된다. 이름이 이미 이모지로 시작하면 보여 줄 때만 👤 를 뺀다
-const shown = (n) => n.replace(/^👤 (?=\p{Extended_Pictographic})/u, "");
+const shown = (n) => n.replace(/^👤 (?=[\p{Extended_Pictographic}\p{Regional_Indicator}])/u, "");
 const OPEN_ROWS = new Set();      // '지표 전체' 를 펼쳐 둔 카드
 let SORT = { key: "pt", asc: false };
 const pct = (x) => (x * 100).toFixed(1) + "%";

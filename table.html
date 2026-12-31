@@ -334,12 +334,12 @@ body:has(.tray) .mytag { visibility: hidden; }
 .qtop { position: fixed; z-index: 14; left: var(--L); top: calc(var(--st, 0px) + 6px); width: 118px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; pointer-events: none; } .qtop > * { pointer-events: auto; }
 .qbtn { width: 48px; height: 46px; border-radius: 13px; border: 1.5px solid rgba(255,255,255,.16); background: rgba(12,20,16,.78); color: #fff; font-size: 21px; padding: 0; }
 .qtop .stat { display: flex; flex-direction: column; gap: 1px; } .qtop .playclock { font-size: 12px; padding: 2px 6px; } .qtop #info { font-size: 11.5px; color: rgba(255,255,255,.75); white-space: nowrap; }
-#dora { display: flex; flex-wrap: wrap; gap: 2px; width: 92px; align-items: center; pointer-events: none; } #dora > span { width: 100%; font-size: 11.5px; color: #ffd76a; font-weight: 700; line-height: 1.2; } #dora .tile { --ts: 1.02; }
+#dora { display: flex; flex-wrap: wrap; gap: 2px; width: 92px; align-items: center; pointer-events: none; } #dora > span { width: 100%; font-size: 11.5px; color: #ffd76a; font-weight: 700; line-height: 1.2; } #dora .tile { --ts: 1.02; } #dora.many { width: 98px; } #dora.many .tile { --ts: .7; }
 
 /* 손패 줄 */
 .dock { position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: var(--dock); pointer-events: none; background: linear-gradient(rgba(10,18,14,0), rgba(10,18,14,.72) 26%); }
 .dock > * { pointer-events: auto; } .dock:not(:has(.thand)) { background: none; }
-.dock .thand { position: absolute; left: max(calc(var(--sl, 0px) + 72px), calc((100vw - 14 * (34px * var(--hts) + 1px) - 8px) / 2)); right: auto; bottom: calc(max(4px, var(--sb, 0px) * .55)); display: flex; align-items: flex-end; gap: 0; }
+.dock .thand { position: absolute; left: max(calc(var(--sl, 0px) + 72px), calc((100vw - 14 * (34px * var(--hts) + 1px) - 8px) / 2)); right: auto; bottom: var(--pad, 6px); display: flex; align-items: flex-end; gap: 0; }
 .dock .thand .hand { --ts: var(--hts); display: flex; gap: 1px; align-items: flex-end; min-height: calc(46px * var(--hts)); }
 .dock .hand .tile { border-radius: 6px; box-shadow: inset 0 2px 1px rgba(255,255,255,.9), 0 3px 7px rgba(0,0,0,.45); touch-action: none; }
 .dock .hand .tile.click:hover { transform: none; } .dock .hand .tile.dim { filter: brightness(.55); } .dock .hand .tile.drawn { box-shadow: inset 0 0 0 2.5px #f0b429; } .dock .hand .tile.hl { outline: 0; }
@@ -351,7 +351,7 @@ body:has(.tray) .mytag { visibility: hidden; }
 .dock .hand.dropzone { outline: 0; box-shadow: 0 0 0 2px rgba(255,215,106,.55); border-radius: 8px; } .dock .hand.over { box-shadow: 0 0 0 3px #ffd76a; } .dock .thand.dropzone { outline-offset: 3px; }
 .dmelds { margin-left: 10px; } .dmelds .melds { display: flex; gap: 8px; align-items: flex-end; } .dmelds .tile { --ts: calc(var(--hts) * .97); } .dmelds .meld { padding: 0; display: flex; align-items: flex-end; }
 .mytag { position: absolute; left: 0; bottom: calc(100% + 5px); display: flex; gap: 5px; } .mytag .badge { font-size: 13px; padding: 2px 8px; }
-.dbtnx { position: absolute; bottom: calc(max(4px, var(--sb, 0px) * .55)); width: 58px; height: calc(46px * var(--hts)); min-height: 44px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.18); background: rgba(12,20,16,.82); color: #fff; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.dbtnx { position: absolute; bottom: var(--pad, 6px); width: 58px; height: calc(46px * var(--hts)); min-height: 44px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.18); background: rgba(12,20,16,.82); color: #fff; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .dbtnx.sort { left: var(--L); } .dbtnx.stick { right: var(--R); } .dbtnx:disabled { opacity: .35; } .dbtnx.on { background: #7a5a12; border-color: #ffd76a; } .dbtnx .pst { width: 38px; }
 .drag-ghost.tile { box-shadow: 0 10px 18px rgba(0,0,0,.5); } .drag-ghost.go { outline: 3px solid #ffd76a; outline-offset: 1px; }
 
@@ -373,6 +373,16 @@ body:has(.tray) .mytag { visibility: hidden; }
 .tbar button .tile { --ts: 1; } .tbar button.win { background: #d2372a; border-color: #ff9d8f; font-size: 21px; min-width: 116px; } .tbar button.prim { background: #2566ad; border-color: #7fb2ea; }
 .tbar .ttl { order: 99; width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 14px; font-weight: 700; margin: 0; } .tbar .ttl .tile { --ts: .95; }
 #rollBig { right: auto; left: 50%; transform: translateX(-50%); }
+
+
+/* 뒷도라: 내 앞으로 가져와서 깐다 */
+.urap { position: fixed; z-index: 18; left: 50%; bottom: calc(var(--dock) + 10px); transform: translateX(-50%); padding: 10px 16px 14px; border-radius: 18px; background: rgba(10,18,14,.93); border: 1.5px solid rgba(255,215,106,.55); box-shadow: 0 12px 40px rgba(0,0,0,.6); transition: opacity .2s; } .urap.out { opacity: 0; pointer-events: none; }
+.urap .ut { color: #fff; font-size: 15px; text-align: center; margin-bottom: 8px; white-space: nowrap; } .urap .ut b { color: #ffd76a; }
+.ucols { display: flex; gap: 12px; justify-content: center; } .ucol { --ts: 1.5; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 6px; margin: 0; min-height: 0; border: 0; border-radius: 12px; background: none; pointer-events: none; }
+.ucol > .tile { opacity: .92; } .uflip { position: relative; width: calc(34px * var(--ts)); height: calc(46px * var(--ts)); transform-style: preserve-3d; transform: perspective(500px) rotateY(180deg); transition: transform .32s; } .ucol.open .uflip { transform: perspective(500px) rotateY(0); }
+.uflip > * { position: absolute; inset: 0; margin: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; } .uback { transform: rotateY(180deg); border-radius: 7px; background: linear-gradient(var(--back-hi), var(--back)); box-shadow: inset 0 0 0 1.5px var(--back-edge); }
+.ucol.open .uflip .tile { box-shadow: 0 0 0 2.5px #ffd76a, 0 0 16px rgba(255,215,106,.6); }
+.ucol.pick { pointer-events: auto; cursor: pointer; animation: upick .9s ease-in-out infinite; } @keyframes upick { 50% { background: rgba(255,215,106,.32); box-shadow: 0 0 0 2px #ffd76a; } }
 
 /* 켜고 끄는 단추 */
 .quick { position: fixed; z-index: 14; right: var(--R); bottom: calc(var(--dock) + 8px); display: flex; flex-direction: column; gap: 6px; }

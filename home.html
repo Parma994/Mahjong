@@ -19,9 +19,11 @@ button { min-height: 50px; font-size: 16px; border-radius: 10px; padding: 6px 14
 .rule { grid-column: 1 / -1; font-size: 13px; line-height: 1.6; color: var(--muted); margin-top: -4px; } .warnline { color: #9a4b00; font-weight: 600; font-size: 13.5px; margin: 0 0 10px; }
 .note { font-size: 13.5px; line-height: 1.6; color: var(--muted); }
 .chs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; text-align: center; margin-bottom: 12px; } .chs .av { width: 54px; height: 54px; margin: 0 auto 4px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; line-height: 1; } .chs b { display: block; font-size: 15px; } .chs span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.mee { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; } .mee .av { flex: none; width: 58px; height: 58px; min-height: 0; padding: 0; border-radius: 50%; font-size: 33px; line-height: 1; background: #fff1c9; border: 2px solid #f0cf73; } .mee input { flex: 1; min-width: 0; min-height: 50px; font-size: 18px; font-weight: 700; border-radius: 12px; padding: 4px 14px; }
+.pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin-bottom: 12px; } .pal button { min-height: 46px; padding: 0; font-size: 25px; line-height: 1; } .pal button.on { background: #fff1c9; border-color: #e0ab2b; } .pal .none { font-size: 13px; } .pal .own { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); } .pal .own input { flex: 1; min-width: 0; min-height: 46px; font-size: 18px; border-radius: 10px; padding: 4px 12px; }
 .cont { background: #1f4d3a; color: #fff; border-color: #1f4d3a; } .cont .m { opacity: .85; font-size: 13.5px; margin: 2px 0 12px; } .cont button { background: #ffd76a; border-color: #ffd76a; color: #3a2a00; font-weight: 700; }
 .inst { font-size: 14px; line-height: 1.7; background: #fff6e0; border-color: #f0dca8; } .inst b { color: #7a4a00; }
-@media (min-width: 700px) { .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; } }
+@media (min-width: 700px) { .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; } }
 </style>
 </head>
 <body data-tab="home">
@@ -42,6 +44,10 @@ button { min-height: 50px; font-size: 16px; border-radius: 10px; padding: 6px 14
       <button class="primary go" id="start">대국 시작</button>
     </div>
   </div><div>
+    <div class="card"><h2>나</h2>
+      <div class="mee"><button class="av" id="meFace" aria-label="이모지 바꾸기"></button><input id="meName" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="파르마" aria-label="닉네임"></div>
+      <div class="pal" id="pal" style="display:none"></div>
+      <div class="note">이모지나 닉네임을 누르면 바꿀 수 있습니다. 바꿔도 예전 기록까지 새 이름으로 함께 바뀌어 하나로 이어집니다.</div></div>
     <div class="card"><h2>상대</h2><div class="chs" id="chars"></div>
       <div class="note" id="charnote"></div></div>
     <div class="card note">인터넷 없이 이 휴대폰 안에서만 돌아갑니다. 패보와 랭킹도 이 휴대폰에만 저장됩니다.</div>
@@ -51,7 +57,7 @@ button { min-height: 50px; font-size: 16px; border-radius: 10px; padding: 6px 14
 <script src="common.js"></script>
 <script>
 const SET = { rules: "mleague", mode: "4", length: "hanchan", seat: "east" };
-const ME = "🧀 파르마";          // 내 이름은 고정 (engine/boot.py 의 ME 와 같다)
+let ME = { emoji: "🧀", name: "파르마", full: "🧀 파르마" }, SAVING = Promise.resolve();          // 내 이름 (저장은 engine/boot.py 의 me.json)
 try { Object.assign(SET, JSON.parse(localStorage.getItem("mj-phone-setup") || "{}")); } catch (e) {}
 const keep = () => { try { localStorage.setItem("mj-phone-setup", JSON.stringify(SET)); } catch (e) {} };
 // 상대 캐릭터: 두는 방식은 모두 기준봇. 이름이 곧 랭킹의 이름이다 (engine/models.toml 과 같아야 한다)
@@ -69,8 +75,8 @@ function draw() {
   $("#charnote").textContent = `매 대국 ${CHARS.length}명 중 ${SET.mode === "3" ? 2 : 3}명이 무작위로 나와 무작위 자리에 앉습니다.` + " 실력은 모두 기준봇과 같고, 성적은 따로 쌓입니다.";
 }
 $("#start").onclick = async () => {
-  $("#start").disabled = true; keep();
-  const n = +SET.mode, seats = shuffle(CHARS).slice(0, n - 1).map(([c]) => ({ name: c, kind: "ai", model: c })), me = { name: ME, kind: "human", model: "" };
+  $("#start").disabled = true; keep(); await SAVING;
+  const n = +SET.mode, seats = shuffle(CHARS).slice(0, n - 1).map(([c]) => ({ name: c, kind: "ai", model: c })), me = { name: ME.full, kind: "human", model: "" };
   seats.splice(SET.seat === "east" ? 0 : Math.floor(Math.random() * n), 0, me);
   try { await api("/api/game/new", { mode: n, length: SET.length, west: SET.rules !== "mleague", hints: true, rules: SET.rules, tile_mode: "random", seats }); go("/table"); }
   catch (e) { $("#start").disabled = false; toast(e.message); }
@@ -86,6 +92,27 @@ function off() {
   i.innerHTML = "<b>아직 홈 화면에 설치되지 않았습니다.</b> Safari 아래쪽의 <b>공유 버튼 → 홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 <b>인터넷이 될 때 한 번</b> 열어 주세요. 거기서 ‘✓ 오프라인 준비 완료’가 보이면 비행기 모드에서도 열립니다.";
 }
 CHARS.forEach(([c, bg]) => { const [face, name] = c.split(" "), e = h("div"), a = h("div", "av", face), s = h("span", null, "아직 대국 없음"); a.style.background = bg; e.append(a, h("b", null, name), s); e.dataset.c = c; $("#chars").append(e); });
+// ---------- 내 이모지와 닉네임 ----------
+const FACES = [..."🧀🍙🍣🍜🍕🍰🍓🍑🐱🐶🐯🦁🐼🐨🐮🐷🐵🐲🌙🔥⚡🍀👑🎲🀄😎👻🤖"];
+// 붙여 쓴 이모지(깃발·가족·피부색)도 한 글자로 센다
+const graphemes = (t) => (window.Intl && Intl.Segmenter ? [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t)].map((x) => x.segment) : [...t]);
+const emojiIn = (t) => graphemes(t).filter((g) => /[\p{Extended_Pictographic}\p{Regional_Indicator}]|^[0-9#*]\uFE0F?\u20E3$/u.test(g)).pop() || "";
+function drawMe() {
+  $("#meFace").textContent = ME.emoji || "👤"; $("#meName").value = ME.name;
+  document.querySelectorAll("#pal button").forEach((b) => b.classList.toggle("on", (b.dataset.e || "") === ME.emoji));
+}
+function saveMe(emoji, name) {
+  if (emoji === ME.emoji && (name.trim() || "파르마") === ME.name) return drawMe();
+  SAVING = SAVING.then(() => api("/api/phone/me", { emoji, name })).then((r) => { ME = r; toast(`닉네임: ${r.full}` + (r.renamed ? ` · 예전 기록 ${r.renamed}개도 함께` : "")); }, (e) => toast(e.message)).then(drawMe);
+}
+FACES.forEach((x) => { const b = h("button", null, x); b.dataset.e = x; b.onclick = () => saveMe(x, $("#meName").value); $("#pal").append(b); });
+{ const b = h("button", "none", "없음"); b.onclick = () => saveMe("", $("#meName").value); $("#pal").append(b);
+  const w = h("label", "own", "직접 입력"), i = h("input"); i.id = "meOwn"; i.placeholder = "키보드에서 이모지 하나"; i.autocomplete = "off";
+  i.oninput = (ev) => { if (ev.isComposing) return; const x = emojiIn(i.value); if (x) { i.value = ""; i.blur(); saveMe(x, $("#meName").value); } else if (i.value.trim()) { i.value = ""; toast("이모지를 하나 넣어 주세요"); } };
+  w.append(i); $("#pal").append(w); }
+$("#meFace").onclick = () => { const p = $("#pal"); p.style.display = p.style.display === "none" ? "" : "none"; };
+$("#meName").onchange = () => saveMe(ME.emoji, $("#meName").value); $("#meName").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $("#meName").blur(); };
+drawMe(); api("/api/phone/me").then((r) => { ME = r; drawMe(); }).catch(() => {});
 MJ.onoffline = off; off(); draw();
 api("/api/stats/mleague").then((d) => d.rows.forEach((r) => { const e = [...document.querySelectorAll("#chars > div")].find((x) => x.dataset.c === r.name); if (e) { const s = e.querySelector("span"); s.textContent = ""; s.append(`${r.games}대국 · ${r.avg_rank.toFixed(2)}위`, h("br"), `${r.pt > 0 ? "+" : ""}${r.pt.toFixed(1)}pt`); } })).catch(() => {});
 api("/api/game").then((g) => {
