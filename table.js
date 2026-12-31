@@ -199,13 +199,20 @@ function sizeHand() {
   D.setProperty("--pad", pad + "px"); D.setProperty("--dock", Math.round(46 * HTS + 8 + pad) + "px");
 }
 const faceOf = (name) => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(name); return m ? [m[1], m[2]] : [name.slice(0, 1), name]; };
+// 화면에 리치로 보일 때인가: 선언 연출이 아직 안 지나갔으면 아니다 (카드가 먼저 빨개지면 김이 샌다)
+// 선언패를 버린 순간부터 (1,000점봉은 론이 없는 게 확인된 뒤에 나간다)
+function riShown(P, p) {
+  if (P.riichi) { if (!(G.events || []).some((e) => e.t === "discard" && e.p === p && e.riichi)) return !HIDE.has("rst-" + p); }
+  const ds = (G.events || []).filter((e) => e.t === "discard" && e.p === p), i = ds.findIndex((e) => e.riichi);
+  return i >= 0 && !HIDE.has(`rv-${p}-${i}`);
+}
 function seatCard(p, badges) {
-  const P = G.players[p], [face, name] = faceOf(P.name), e = h("button", `pcard c${posOf(p)}` + (G.turn === p && !G.result && !DEALING ? " act" : "") + (P.riichi ? " ri" : ""));
+  const P = G.players[p], [face, name] = faceOf(P.name), e = h("button", `pcard c${posOf(p)}` + (G.turn === p && !G.result && !DEALING ? " act" : "") + (riShown(P, p) ? " ri" : ""));
   e.id = "bx-" + p;
   const top = h("span", "pt"); top.append(h("i", null, face), h("b", null, name));
   const mid = h("span", "ps", (SCORE ? SCORE[p] : P.score).toLocaleString()); mid.id = "hs-" + p;
   const bot = h("span", "pb"); bot.append(h("span", "wd" + (P.dealer ? " on" : ""), WIND_KO[P.wind] + (P.dealer ? " 친" : "")));
-  if (P.riichi) bot.append(h("span", "badge", "리치")); badges.forEach((x) => bot.append(x));
+  if (riShown(P, p)) bot.append(h("span", "badge", "리치")); badges.forEach((x) => bot.append(x));
   e.append(top, mid, bot);
   e.onclick = () => { if (TASK_SYNC && TRAY === "pay") return; showDiff(p); DIFF_T = setTimeout(clearDiff, 3500); sticksPop(p, e); };
   return e;
@@ -328,7 +335,7 @@ function render(opts = {}) {
   for (let p = 0; p < n; p++) {
     const P = G.players[p], pos = posOf(p), ang = SIDE_ANGLE[pos];
     const act = G.turn === p && !res && !DEALING;
-    const side = h("div", `tside p${pos}` + (act ? " act" : ""));
+    const side = h("div", `tside p${pos}` + (act ? " act" : "") + (riShown(P, p) && !res ? " ri" : "")); side.id = "sd-" + p;
     // 점수 · 리치봉
     const sc = h("div", "tscore" + (P.dealer ? " dealer" : ""));
     const rs = h("div", "rspot"); rs.id = "rs-" + p;
@@ -438,7 +445,7 @@ function render(opts = {}) {
       const dock = h("div", "dock" + (act ? " act" : "")); dock.id = "dock";
       if (mineDock) {
         const sb = h("button", "dbtnx sort", "정리"); sb.onclick = () => sortHand(p); sb.disabled = !(open && P.hand.length > 1 && !DEALING && !declList().length);
-        const tg = h("div", "mytag"); if (P.riichi) tg.append(h("span", "badge", "리치")); furi.forEach((x) => tg.append(x));
+        const tg = h("div", "mytag"); if (riShown(P, p)) tg.append(h("span", "badge rb", "리치")); furi.forEach((x) => tg.append(x));
         hr.append(corner); hr.prepend(tg); dock.append(sb, hr);
       }
       const bx = h("button", "dbtnx stick" + (TRAY ? " on" : "")); bx.id = "bx-" + p; bx.append(h("span", "pst v1000"), "점봉");
@@ -493,7 +500,7 @@ function renderBar(tb) {
   if (autoPass()) return;                          // 곧 저절로 패스하므로 버튼을 잠깐 비추지 않는다
   const p = G.calc.player, acts = G.calc.actions;
   const bar = h("div", "tbar");
-  if (w.kind === "human_react") { const t = h("div", "ttl", `${G.players[G.react.from].name} 의 `); t.append(tileEl(G.react.tile, "sm")); bar.append(t); }
+  if (w.kind === "human_react") { const t = h("div", "ttl", `${G.players[G.react.from].name} 의 `); t.append(tileEl(G.react.tile, "sm")); if ((G.events || []).filter((e) => e.t === "discard").pop()?.riichi) t.append(h("span", "badge", "리치 선언패")); bar.append(t); }
   const add = (label, cls, f, tiles) => {
     const b = h("button", cls || "");
     b.append(label);
@@ -871,6 +878,23 @@ async function sortHand(p) {
   SFX.tile();
 }
 
+// 리치 연출: 선언한 사람 쪽에서 띠가 들어와 얼굴·이름과 함께 '리치' 를 크게 보여 주고 지나간다 (소리와 같은 순간).
+// 글자를 다 읽을 만큼 지나면 돌려주고, 나가는 움직임은 뒤에서 마저 한다
+function riichiFx(p) {
+  document.querySelectorAll(".rifx").forEach((e) => e.remove());
+  const ms = Math.max(750, 1300 * SPEED), [face, name] = faceOf(G.players[p].name), n = G.players.filter((P, q) => q !== p && riShown(P, q)).length + 1;
+  const fx = h("div", `rifx c${posOf(p)}` + (p === viewSeat() ? " me" : "")), band = h("div", "band"), txt = h("div", "tx");
+  txt.append(h("b", null, "리치"), h("span", null, name + (n > 1 ? ` · ${n}명째` : "")));
+  band.append(h("i", null, face), txt); fx.append(band); fx.style.setProperty("--ms", ms + "ms"); document.body.append(fx);
+  setTimeout(() => fx.remove(), ms + 60);
+  return new Promise((r) => setTimeout(() => { markRiichi(p); r(); }, ms * 0.72));
+}
+// 연출이 지나간 뒤부터 계속: 카드와 가운데 점수 창이 붉게 빛난다 (다시 그리지 않고 바로 붙인다)
+function markRiichi(p) {
+  const c = document.getElementById("bx-" + p), bot = c && c.querySelector(".pb"); document.getElementById("sd-" + p)?.classList.add("ri");
+  if (bot && !c.classList.contains("ri")) { c.classList.add("ri", "pop"); bot.append(h("span", "badge", "리치")); }
+  const tg = p === viewSeat() && document.querySelector(".mytag"); if (tg && !tg.querySelector(".badge.rb")) { const b = h("span", "badge rb", "리치"); tg.prepend(b); }
+}
 async function animEvent(ev, idx, W) {
   const p = ev.p;
   if (ev.t === "draw") {
@@ -885,6 +909,9 @@ async function animEvent(ev, idx, W) {
   } else if (ev.t === "discard") {
     const i = G.events.slice(0, idx + 1).filter((e) => e.t === "discard" && e.p === p).length - 1;
     const id = `rv-${p}-${i}`, dst = document.getElementById(id);
+    const mineRi = ev.riichi && p === viewSeat();
+    if (ev.riichi) SFX.riichi();                 // 리치 선언: 소리와 띠 → 패가 옆으로 놓인다 (내가 끌어다 놓은 패는 먼저 놓고 띠)
+    if (ev.riichi && !mineRi) await riichiFx(p);
     const srcEl = document.getElementById("hd-" + p);
     const from = p === viewSeat() && CLICK_FROM ? CLICK_FROM : srcEl ? rectC(srcEl) : null;
     CLICK_FROM = null;
@@ -892,9 +919,9 @@ async function animEvent(ev, idx, W) {
     await flyTiles([ev.tile], from, rectC(dst), 280, { src: p === viewSeat() ? null : srcEl, dst, mine: p === viewSeat(), seat: posOf(p) });
     SFX.tile();
     show(id);
+    if (mineRi) await riichiFx(p);
   } else if (ev.t === "riichi") {
     const id = "rst-" + p, dst = document.getElementById(id), src = boxOf(p);
-    SFX.riichi();                                   // 리치 효과음 (직접 넣은 소리 파일)
     await ensure1000(p);
     moveStick(p, 1000, -1);                         // 상자에서 나가는 순간 개수와 점수가 준다
     moveStick(poolIdx(), 1000, 1);
@@ -1318,7 +1345,6 @@ async function manualDraw(ev, idx, W) {
 }
 
 async function manualRiichi(p) {
-  SFX.riichi();                                     // 리치 효과음 (직접 넣은 소리 파일)
   await ensure1000(p);
   TRAY = "pay"; render({ noBar: true });
   const tk = document.getElementById("tk-1000"), spot = document.getElementById("rs-" + p);

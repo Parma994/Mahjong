@@ -375,6 +375,21 @@ body:has(.tray) .mytag { visibility: hidden; }
 #rollBig { right: auto; left: 50%; transform: translateX(-50%); }
 
 
+/* 리치: 화면을 가로지르는 띠 → 그 뒤로 카드와 점수 창이 계속 붉게 */
+.rifx { position: fixed; inset: 0; z-index: 33; pointer-events: none; overflow: hidden; animation: rifade var(--ms) linear both; } .rifx::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.25), rgba(90,0,10,.62)); }
+@keyframes rifade { 0% { opacity: 0; } 9%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.rifx .band { position: absolute; left: -6%; right: -6%; top: 45%; height: 128px; margin-top: -64px; display: flex; align-items: center; justify-content: center; gap: 24px; background: linear-gradient(90deg, rgba(120,6,20,0), #b3122a 18%, #e02a3c 50%, #b3122a 82%, rgba(120,6,20,0)); border-block: 3px solid #ffd76a; box-shadow: 0 0 50px rgba(255,60,60,.55); animation: riband var(--ms) cubic-bezier(.15,.85,.3,1) both; }
+.rifx.me .band { background: linear-gradient(90deg, rgba(120,70,0,0), #b87400 18%, #eda51f 50%, #b87400 82%, rgba(120,70,0,0)); border-color: #fff3c4; box-shadow: 0 0 50px rgba(255,200,60,.55); }
+.rifx .band i { font-style: normal; font-size: 84px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); animation: ripop var(--ms) both; } .rifx .tx { color: #fff; line-height: 1.05; }
+.rifx .tx b { display: block; font-size: 70px; font-weight: 900; letter-spacing: 10px; text-shadow: 0 3px 0 rgba(70,0,10,.85), 0 0 20px rgba(255,225,130,.8); } .rifx.me .tx b { text-shadow: 0 3px 0 rgba(90,50,0,.85), 0 0 20px rgba(255,255,220,.8); } .rifx .tx span { font-size: 19px; font-weight: 700; margin-left: 3px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.rifx { --fx: 0; --fy: 0; } .rifx.c1 { --fx: 100%; } .rifx.c3 { --fx: -100%; } .rifx.c2 { --fy: -260px; } .rifx.c0 { --fy: 260px; }
+@keyframes riband { 0% { transform: translate(var(--fx), var(--fy)); } 20%, 78% { transform: none; } 100% { transform: scaleY(.05); } }
+@keyframes ripop { 0%, 12% { transform: scale(.3); } 28% { transform: scale(1.18); } 38%, 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rifx .band, .rifx .band i { animation: none; } }
+.pcard.ri { border-color: #ff4a5a; background: linear-gradient(rgba(130,14,30,.92), rgba(60,8,16,.92)); animation: riglow 1.7s ease-in-out infinite; } .pcard.ri.act { border-color: #5fe08a; } .pcard.ri .badge, .mytag .badge.rb { background: #ffd76a; color: #7a0012; font-weight: 900; }
+@keyframes riglow { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,74,90,.6), 0 0 8px rgba(255,74,90,.4); } 50% { box-shadow: 0 0 0 2px #ff4a5a, 0 0 20px rgba(255,74,90,.95); } }
+.mytag .badge.rb { font-size: 15px; padding: 3px 12px; } .tside.ri .tscore .lcd { box-shadow: 0 0 0 2px #ff4a5a, 0 0 14px 2px rgba(255,74,90,.85); }
+
 /* 뒷도라: 내 앞으로 가져와서 깐다 */
 .urap { position: fixed; z-index: 18; left: 50%; bottom: calc(var(--dock) + 10px); transform: translateX(-50%); padding: 10px 16px 14px; border-radius: 18px; background: rgba(10,18,14,.93); border: 1.5px solid rgba(255,215,106,.55); box-shadow: 0 12px 40px rgba(0,0,0,.6); transition: opacity .2s; } .urap.out { opacity: 0; pointer-events: none; }
 .urap .ut { color: #fff; font-size: 15px; text-align: center; margin-bottom: 8px; white-space: nowrap; } .urap .ut b { color: #ffd76a; }
