@@ -37,7 +37,6 @@ button { min-height: 50px; font-size: 16px; border-radius: 10px; padding: 6px 14
         <span>인원</span><div class="seg" data-k="mode"><button data-v="4">4인</button><button data-v="3">3인</button></div>
         <span>길이</span><div class="seg" data-k="length"><button data-v="hanchan">반장전</button><button data-v="tonpuu">동풍전</button></div>
         <span>내 자리</span><div class="seg" data-k="seat"><button data-v="east">동가 (기가)</button><button data-v="random">무작위</button></div>
-        <span>내 이름</span><input id="name" maxlength="12" autocomplete="off">
       </div>
       <div class="warnline" id="warn" style="display:none"></div>
       <button class="primary go" id="start">대국 시작</button>
@@ -51,7 +50,8 @@ button { min-height: 50px; font-size: 16px; border-radius: 10px; padding: 6px 14
 <div class="toast" id="toast"></div>
 <script src="common.js"></script>
 <script>
-const SET = { rules: "mleague", mode: "4", length: "hanchan", seat: "east", name: "나" };
+const SET = { rules: "mleague", mode: "4", length: "hanchan", seat: "east" };
+const ME = "파르마";          // 내 이름은 고정 (engine/boot.py 의 ME 와 같다)
 try { Object.assign(SET, JSON.parse(localStorage.getItem("mj-phone-setup") || "{}")); } catch (e) {}
 const keep = () => { try { localStorage.setItem("mj-phone-setup", JSON.stringify(SET)); } catch (e) {} };
 // 상대 캐릭터: 두는 방식은 셋 다 기준봇. 이름이 곧 랭킹의 이름이다 (engine/models.toml 과 같아야 한다)
@@ -68,10 +68,9 @@ function draw() {
   $("#rule").textContent = RULE[SET.rules];
   $("#charnote").textContent = (SET.mode === "3" ? "셋 중 둘이 무작위로 나오고, 앉는 자리도 무작위입니다." : "셋이 매 대국 무작위 자리에 앉습니다.") + " 실력은 모두 기준봇과 같고, 성적은 따로 쌓입니다.";
 }
-$("#name").value = SET.name; $("#name").onchange = () => { SET.name = $("#name").value.trim() || "나"; $("#name").value = SET.name; keep(); };
 $("#start").onclick = async () => {
-  $("#start").disabled = true; SET.name = $("#name").value.trim() || "나"; keep();
-  const n = +SET.mode, seats = shuffle(CHARS).slice(0, n - 1).map(([c]) => ({ name: c, kind: "ai", model: c })), me = { name: SET.name, kind: "human", model: "" };
+  $("#start").disabled = true; keep();
+  const n = +SET.mode, seats = shuffle(CHARS).slice(0, n - 1).map(([c]) => ({ name: c, kind: "ai", model: c })), me = { name: ME, kind: "human", model: "" };
   seats.splice(SET.seat === "east" ? 0 : Math.floor(Math.random() * n), 0, me);
   try { await api("/api/game/new", { mode: n, length: SET.length, west: SET.rules !== "mleague", hints: true, rules: SET.rules, tile_mode: "random", seats }); go("/table"); }
   catch (e) { $("#start").disabled = false; toast(e.message); }
