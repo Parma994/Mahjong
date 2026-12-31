@@ -592,7 +592,7 @@ function resultOverlay() {
       hand.append(h("span", null, " "), tileEl(w.win_tile, "sm", "hl"));
       (w.melds || []).forEach((m) => hand.append(meldEl(tableMeld(m, w.player), "xs", { label: false })));
       o.append(hand);
-      o.append(h("div", "ptl", `${w.han >= 13 ? "" : w.han + "판 "}${w.han < 5 ? w.fu + "부 " : ""}${w.points.toLocaleString()}점`));
+      o.append(h("div", "ptl", winLine(w)));
     }
     const ind = h("div", "ura"); ind.append("도라 표시 ");
     G.dora.forEach((t) => ind.append(tileEl(t, "xs")));

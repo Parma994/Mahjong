@@ -872,7 +872,7 @@ function renderResult(r, events = []) {
       const y = h("div", "yaku");
       splitKita(w.yaku, events.filter((e) => e.t === "kita" && e.p === w.player).length).forEach(([n, han]) => { const s = h("span"); s.append(n + " ", h("b", null, `${han}판`)); y.append(s); });
       b.append(y);
-      b.append(h("div", "pts", `${w.han}판${w.han < 5 ? " " + w.fu + "부" : ""} ${w.points.toLocaleString()}점`));
+      b.append(h("div", "pts", `${isKazoe(w) ? "헤아림 역만 · " : ""}${w.han}판${w.han < 5 ? " " + w.fu + "부" : ""} ${w.points.toLocaleString()}점`));
       b.append(h("div", "hint", "지불: " + Object.entries(w.payments).map(([k, v]) => `${k} ${v}`).join(" · ")));
       box.append(b);
     }

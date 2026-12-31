@@ -637,3 +637,10 @@ function requireCommon(v) {
   document.body.prepend(bar);
   return false;
 }
+
+// 화료의 판수·점수 한 줄. 진짜 역만은 판수로 세지 않으니 빼고(역 목록에 '역만' 으로 나온다),
+// 판을 쌓아서 된 헤아림 역만과 M리그의 13판 이상(삼배만)은 몇 판인지 보여 준다
+const isYakuman = (w) => (w.yaku || []).some(([, hn]) => hn >= 13);
+// (엔진은 헤아림 역만도 limit 을 'yakuman' 으로 준다 → 13판짜리 역이 없는데 역만이면 헤아림)
+const isKazoe = (w) => !isYakuman(w) && /yakuman$/.test(w.limit || "");
+const winLine = (w) => `${isKazoe(w) ? "헤아림 역만 · " : ""}${isYakuman(w) ? "" : w.han + "판 "}${w.han < 5 ? w.fu + "부 " : ""}${w.points.toLocaleString()}점`;
