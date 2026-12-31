@@ -168,6 +168,8 @@ main { display: block; } .helpq { min-height: 0; } .ptabs button { min-height: 4
 <script src="common.js"></script>
 <script>
 let DATA = null;
+// 랭킹 안에서 사람은 '👤 이름' 으로 구분된다. 이름이 이미 이모지로 시작하면 보여 줄 때만 👤 를 뺀다
+const shown = (n) => n.replace(/^👤 (?=\p{Extended_Pictographic})/u, "");
 const OPEN_ROWS = new Set();      // '지표 전체' 를 펼쳐 둔 카드
 let SORT = { key: "pt", asc: false };
 const pct = (x) => (x * 100).toFixed(1) + "%";
@@ -297,7 +299,7 @@ function render() {
   const col = Object.fromEntries(COLS.map((c) => [c[0], c])), cards = h("div", "rcards");
   const cell = (r, k) => { const d = h("div", SORT.key === k ? "hot" : ""), v = h("b"); if (k === "luck" || k === "ptluck") { const o = LUCK && LUCK.rows[r.name]; if (o) { v.append(luckPill(k === "luck" ? luckIndex(o, W) : o.points_index)); if (k === "ptluck" && o.points != null) v.append(h("small", null, " " + signPt(o.points / r.games))); } else v.textContent = LUCK_ERR ? "—" : LUCK_BUSY; } else v.innerHTML = col[k][3](r) === "" ? "0" : col[k][3](r); d.append(h("span", null, col[k][1]), v); return d; };
   for (const r of rows) {
-    const c = h("div", "rcard" + (r.human ? " human" : "")), top = h("div", "rt"), nb = h("button", "pname", r.name), pt = h("span", "rpt"); pt.innerHTML = signed(r.pt); pt.append(h("small", null, "pt"));
+    const c = h("div", "rcard" + (r.human ? " human" : "")), top = h("div", "rt"), nb = h("button", "pname", shown(r.name)), pt = h("span", "rpt"); pt.innerHTML = signed(r.pt); pt.append(h("small", null, "pt"));
     top.append(h("span", "rpl p" + r.place, r.place), nb, h("span", "rg", `${r.games}대국`), pt); c.append(top);
     const bar = h("div", "rb"); bar.innerHTML = col.ranks[3](r); bar.prepend(h("b", null, r.avg_rank.toFixed(2) + "위")); c.append(bar);
     if (r.yakuman.length) { const ys = h("div", "yms"); r.yakuman.forEach((e) => ys.append(ymBadge(e))); c.append(ys); }
@@ -361,7 +363,7 @@ function rankChart(games) {                   // 왼쪽이 오래된 대국, 오
 function openProfile(name, at) {
   closeProfile();
   const m = h("div", "modal show"), b = h("div", "box"); m.id = "prof"; m._back = document.activeElement;
-  b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", name + " 프로필");
+  b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", shown(name) + " 프로필");
   m.append(b); m.onclick = (e) => { if (e.target === m) closeProfile(); };
   document.body.append(m); PROF = name; paintProfile();
   const x = b.querySelector(".pfx"); if (x) x.focus({ preventScroll: true });
@@ -376,7 +378,7 @@ function paintProfile() {
   const keep = b.querySelector(".pfb") ? b.querySelector(".pfb").scrollTop : 0, hadFocus = b.contains(document.activeElement);
   b.innerHTML = "";
   const hd = h("div", "pfh"), t = h("div", "t"), x = h("button", "pfx", "닫기"); x.onclick = closeProfile;
-  t.append(h("h3", null, r.name), h("div", "s", `${periodText(DATA.period || "all", DATA.key)}${PLACE.has(r.name) ? ` ${PLACE.get(r.name)}위` : ""} · ${r.games}대국 ${r.kyokus}국` + (r.last_played ? ` · 마지막 대국 ${r.last_played.slice(0, 10)}` : "")));
+  t.append(h("h3", null, shown(r.name)), h("div", "s", `${periodText(DATA.period || "all", DATA.key)}${PLACE.has(r.name) ? ` ${PLACE.get(r.name)}위` : ""} · ${r.games}대국 ${r.kyokus}국` + (r.last_played ? ` · 마지막 대국 ${r.last_played.slice(0, 10)}` : "")));
   if (r.variants.length) t.append(h("div", "s", "설정별 대국: " + r.variants.map((v) => `${v.name} ${v.games}`).join(" · ")));
   if (r.yakuman.length) { const ys = h("div", "yms"); r.yakuman.forEach((e) => ys.append(ymBadge(e))); t.append(ys); }
   hd.append(t, x);
@@ -459,7 +461,7 @@ function renderYakumanLog() {
     const it = h("div", "yitem");
     const left = h("div");
     left.append(ymBadge(e));
-    const who = h("div", "who", e.who); who.style.marginTop = "6px";
+    const who = h("div", "who", shown(e.who)); who.style.marginTop = "6px";
     left.append(who, h("div", "meta", `${e.label} · ${(e.date || "").replace("T", " ").slice(0, 16)}`),
       h("div", "meta", `${e.tsumo ? "쯔모" : "론"} ${e.points.toLocaleString()}점`));
     const hand = h("div", "hand");
