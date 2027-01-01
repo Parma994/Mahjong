@@ -48,6 +48,25 @@ function shuffled(a) {
   for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
   return o;
 }
+let AUTO_TG = false; try { AUTO_TG = localStorage.getItem("mj-phone-autotsumogiri") === "1"; } catch (e) {}      // '리치 후 쯔모기리'
+let DRAW_QUIT = null;            // 쯔모패를 끌어오기를 기다리는 중일 때, 대신 저절로 가져오게 하는 함수
+// 리치한 뒤 뽑은 패를 버리는 것밖에 할 수 없나 (쯔모·안깡·북이 되면 물어봐야 하므로 아니다)
+function onlyTsumogiri(g) {
+  const c = g && g.calc; if (!AUTO_TG || !c || g.waiting.kind !== "human_turn" || g.tile_mode !== "random" || c.player !== viewSeat()) return false;
+  const P = g.players[c.player]; return !!P.riichi && !!P.draw && c.actions.length > 0 && c.actions.every((a) => a.id === "discard " + P.draw);
+}
+function setAutoTG(v) {
+  AUTO_TG = v; try { localStorage.setItem("mj-phone-autotsumogiri", v ? "1" : "0"); } catch (e) {}
+  if (!G) return;
+  if (v && DRAW_QUIT && G.players[viewSeat()].riichi) DRAW_QUIT();
+  if (!BUSY) { render(); schedule(); }
+}
+// 되돌린 자리가 저절로 쯔모기리할 차례면 또 지나가 버리므로, 내가 정말로 고른 곳이 나올 때까지 더 되돌린다
+async function undoState() {
+  let g = await api("/api/game/undo", {});
+  while (g.can_undo && onlyTsumogiri(g)) g = await api("/api/game/undo", {});
+  return g;
+}
 // 서버 손패(정렬됨)를 내가 놓은 순서에 맞춘다: 남아 있는 패는 그 자리 그대로, 새로 들어온 패는 오른쪽 끝에
 let AUTO_SORT = false; try { AUTO_SORT = localStorage.getItem("mj-phone-autosort") === "1"; } catch (e) {}      // '항상 정리'
 function myOrder(hand) {
@@ -520,6 +539,8 @@ function renderBar(tb) {
       if (v === "discard" || v === "riichi") continue;
       add(ACT_KO[v], v === "tsumo" ? "win" : "prim", () => doAct(p, a.id), arg ? splitTiles(arg) : null);
     }
+    const P = G.players[p];             // 리치 후 쯔모기리: 고를 것이 있어 멈췄을 때, 그냥 버리는 것도 단추로
+    if (AUTO_TG && P.riichi && P.draw && acts.some((a) => a.id === "discard " + P.draw) && acts.some((a) => !a.id.startsWith("discard "))) add("버리기 ", "", () => tsumogiri(), [P.draw]);
   } else {
     for (const a of acts) {
       if ($("#noCall").checked && isCall(a.id)) continue;
@@ -1376,9 +1397,9 @@ async function manualDraw(ev, idx, W) {
   let seen = 9; try { seen = +(localStorage.getItem("mj-phone-drawhint") || 0); localStorage.setItem("mj-phone-drawhint", seen + 1); } catch (e) {}
   if (ev.rinshan) setHint("<b>영상패</b> — 빛나는 왕패나 쯔모 자리를 누르세요"); else if (seen < 3) setHint("빛나는 <b>쯔모 자리</b>를 누르거나, 산에서 끌어오세요");
   document.getElementById("slot")?.classList.add("want");
-  const job = dragTask([src], [hand], () => backTile("sm"), { tap: true, also: ["#slot"] }), mark = TASK_SYNC;
+  const job = dragTask([src], [hand], () => backTile("sm"), { tap: true, also: ["#slot"], quit: (f) => (DRAW_QUIT = f) }), mark = TASK_SYNC;
   TASK_SYNC = () => { mark(); document.getElementById("slot")?.classList.add("want"); };
-  const { at } = await job;
+  const got = await job; DRAW_QUIT = null; const at = got.at || rectC(document.getElementById(src.id) || src);
   document.getElementById("slot")?.classList.remove("want");
   setHint(null);
   PEND_STACK = null;
@@ -1626,7 +1647,7 @@ async function apply(ng, first) {
       const e = fresh[k];
       if (e.t === "result") continue;
       const idx = evs.length - fresh.length + k;
-      if (manual() && e.p === viewSeat() && e.t === "draw") await manualDraw(e, idx, W);
+      if (manual() && e.p === viewSeat() && e.t === "draw" && !(AUTO_TG && G.players[e.p].riichi)) await manualDraw(e, idx, W);
       else if (manual() && e.p === viewSeat() && e.t === "riichi") await manualRiichi(e.p);
       else await animEvent(e, idx, W);
       if (e.t === "draw" && e.rinshan) {
@@ -1686,6 +1707,11 @@ function schedule() {
     else LOOP_T = setTimeout(() => post("/api/game/advance"), 260 * SPEED);
   }
   else if (autoPass()) LOOP_T = setTimeout(() => { if (!BUSY && autoPass()) doAct(G.calc.player, "pass"); else schedule(); }, 60);
+  // 리치 후 쯔모기리: 다른 것을 할 수 없으면 뽑은 패를 잠깐 보여 준 뒤 그대로 버린다
+  else if (onlyTsumogiri(G)) LOOP_T = setTimeout(() => {
+    if (HAND_DRAG_SYNC || BUSY || !onlyTsumogiri(G)) return void (LOOP_T = setTimeout(schedule, 150));       // 손패를 옮기는 중이면 끝난 뒤에
+    tsumogiri(true);
+  }, 420 * SPEED);
   // 자동 화료: 내 차례에 쯔모, 남의 패에 론이 가능하면 잠깐 뒤 저절로 화료한다
   else if ($("#autoWin").checked && G.calc && (G.waiting.kind === "human_turn" || G.waiting.kind === "human_react")
            && G.calc.player === viewSeat()) {
@@ -1706,6 +1732,11 @@ async function post(path, body) {
   catch (e) { BUSY = false; DROP_AT = null; toast(e.message); render(); schedule(); return; }
   BUSY = false;
   await apply(ng, !!(ng && G && ng.record_id !== G.record_id));      // 다른 창에서 새 대국을 시작했으면 처음부터
+}
+function tsumogiri(auto) {
+  const p = viewSeat(), d = document.getElementById("dr-" + p);
+  if (d) CLICK_FROM = rectC(d);
+  doAct(p, "discard " + G.players[p].draw, null, auto);
 }
 function doAct(p, id, tile, auto) {
   RIICHI = false;
@@ -1745,6 +1776,7 @@ window.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" &&
   if (D25 && !T3D.available()) D25 = false;            // 3D(WebGL2)를 못 쓰는 브라우저면 평면으로
   $("#d25").checked = D25;
   $("#d25").onchange = () => { D25 = $("#d25").checked; if (D25 && !T3D.available()) { D25 = $("#d25").checked = false; toast("이 브라우저에서는 3D(WebGL2)를 쓸 수 없어 평면으로 보여 줍니다"); return; } try { localStorage.setItem("mahjong-ai-table-25d", D25 ? "1" : "0"); } catch (e) {} if (G) render(BUSY ? { noBar: true } : {}); };
+  $("#autoTG").checked = AUTO_TG; $("#autoTG").onchange = () => setAutoTG($("#autoTG").checked);
   $("#autoSort").checked = AUTO_SORT; $("#autoSort").onchange = () => setAutoSort($("#autoSort").checked);
   $("#autoWin").onchange = () => { saveRoundToggle("autoWin"); schedule(); };
   $("#noCall").onchange = () => { saveRoundToggle("noCall"); if (G && !BUSY) render(); schedule(); };

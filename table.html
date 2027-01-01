@@ -449,7 +449,7 @@ body:has(.tray) .mytag { visibility: hidden; }
   <label><input type="checkbox" id="noCall"><b>🚫</b>후로<br>안 함</label>
   <label><input type="checkbox" id="autoWin"><b>⚡</b>자동<br>화료</label>
 </div>
-<div class="quick left"><label><input type="checkbox" id="autoSort">항상<br>정리</label></div>
+<div class="quick left"><label><input type="checkbox" id="autoTG">리치 후<br>쯔모기리</label><label><input type="checkbox" id="autoSort">항상<br>정리</label></div>
 <div class="sheet" id="sheet"><div class="side-panel">
   <div class="nav">
     <button class="wide primary" id="closeSheet">대국으로 돌아가기</button><button class="wide" id="updBtn" style="display:none">✨ 새 버전 적용 (대국은 그대로)</button>
@@ -487,7 +487,7 @@ document.addEventListener("touchmove", (e) => { if (e.cancelable && !(e.target.c
   $("#menuBtn").onclick = () => { $("#updBtn").style.display = MJ.update ? "" : "none"; $("#undoBtn").disabled = !(G && G.can_undo) || BUSY; show(true); };
   $("#closeSheet").onclick = () => show(false); sh.onclick = (e) => { if (e.target === sh) show(false); };
   document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
-  $("#undoBtn").onclick = async () => { if (BUSY) return toast("진행이 멈춘 뒤에 눌러 주세요"); show(false); try { const g = await api("/api/game/undo", {}); await apply(g, true); schedule(); } catch (e) { toast(e.message); } };
+  $("#undoBtn").onclick = async () => { if (BUSY) return toast("진행이 멈춘 뒤에 눌러 주세요"); show(false); try { const g = await undoState(); await apply(g, true); schedule(); } catch (e) { toast(e.message); } };
   const hs = () => document.querySelectorAll("#handSeg button").forEach((b) => b.classList.toggle("on", b.dataset.v === HAND_SIZE));
   document.querySelectorAll("#handSeg button").forEach((b) => (b.onclick = () => { HAND_SIZE = b.dataset.v; try { localStorage.setItem("mj-phone-hand", HAND_SIZE); } catch (e) {} hs(); if (G && !BUSY) render(); else { sizeHand(); fitBoard(); } })); hs();
   const sty = () => document.querySelectorAll("#stySeg button").forEach((b) => b.classList.toggle("on", b.dataset.v === TILE_PREF.style));
