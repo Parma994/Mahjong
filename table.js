@@ -49,7 +49,9 @@ function shuffled(a) {
   return o;
 }
 // 서버 손패(정렬됨)를 내가 놓은 순서에 맞춘다: 남아 있는 패는 그 자리 그대로, 새로 들어온 패는 오른쪽 끝에
+let AUTO_SORT = false; try { AUTO_SORT = localStorage.getItem("mj-phone-autosort") === "1"; } catch (e) {}      // '항상 정리'
 function myOrder(hand) {
+  if (AUTO_SORT && !DEALING) { DRAW_IN = null; DRAW_AT = null; return (MY_ORDER = sortTiles(hand)); }
   const pool = {};
   hand.forEach((t) => (pool[t] = (pool[t] || 0) + 1));
   const out = [];
@@ -199,10 +201,11 @@ function sizeHand() {
   D.setProperty("--pad", pad + "px"); D.setProperty("--dock", Math.round(46 * HTS + 8 + pad) + "px");
 }
 const faceOf = (name) => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(name); return m ? [m[1], m[2]] : [name.slice(0, 1), name]; };
-// 화면에 리치로 보일 때인가: 선언 연출이 아직 안 지나갔으면 아니다 (카드가 먼저 빨개지면 김이 샌다)
-// 선언패를 버린 순간부터 (1,000점봉은 론이 없는 게 확인된 뒤에 나간다)
-function riShown(P, p) {
-  if (P.riichi) { if (!(G.events || []).some((e) => e.t === "discard" && e.p === p && e.riichi)) return !HIDE.has("rst-" + p); }
+// 리치가 통과됐고(선언패에 론이 없었고) 그 연출까지 지나갔나
+const riShown = (P, p) => !!P.riichi && !HIDE.has("rst-" + p);
+// 선언패는 나왔지만 아직 통과되지 않았나 (그 패를 부를지 고르는 동안 등)
+function riDeclared(P, p) {
+  if (riShown(P, p) || G.result) return false;
   const ds = (G.events || []).filter((e) => e.t === "discard" && e.p === p), i = ds.findIndex((e) => e.riichi);
   return i >= 0 && !HIDE.has(`rv-${p}-${i}`);
 }
@@ -212,7 +215,7 @@ function seatCard(p, badges) {
   const top = h("span", "pt"); top.append(h("i", null, face), h("b", null, name));
   const mid = h("span", "ps", (SCORE ? SCORE[p] : P.score).toLocaleString()); mid.id = "hs-" + p;
   const bot = h("span", "pb"); bot.append(h("span", "wd" + (P.dealer ? " on" : ""), WIND_KO[P.wind] + (P.dealer ? " 친" : "")));
-  if (riShown(P, p)) bot.append(h("span", "badge", "리치")); badges.forEach((x) => bot.append(x));
+  if (riShown(P, p)) bot.append(h("span", "badge", "리치")); else if (riDeclared(P, p)) bot.append(h("span", "badge dec", "리치 선언")); badges.forEach((x) => bot.append(x));
   e.append(top, mid, bot);
   e.onclick = () => { if (TASK_SYNC && TRAY === "pay") return; showDiff(p); DIFF_T = setTimeout(clearDiff, 3500); sticksPop(p, e); };
   return e;
@@ -407,7 +410,7 @@ function render(opts = {}) {
       return e;
     };
     // 배패 중(dealShown): 아직 산에서 안 온 패는 숨겨 두었다가 묶음이 도착할 때마다 그만큼 보인다 (모든 자리)
-    const drawIn = p === me && P.draw && DRAW_IN === drawKey(p);
+    const drawIn = p === me && !AUTO_SORT && P.draw && DRAW_IN === drawKey(p);
     const order = p === me ? myOrder(drawIn ? [...P.hand, P.draw] : P.hand) : P.hand;
     let drawMarked = false;
     const drawIdx = drawIn ? (order[DRAW_AT] === P.draw ? DRAW_AT : order.lastIndexOf(P.draw)) : -1;
@@ -444,7 +447,7 @@ function render(opts = {}) {
     if (p === me) {
       const dock = h("div", "dock" + (act ? " act" : "")); dock.id = "dock";
       if (mineDock) {
-        const sb = h("button", "dbtnx sort", "정리"); sb.onclick = () => sortHand(p); sb.disabled = !(open && P.hand.length > 1 && !DEALING && !declList().length);
+        const sb = h("button", "dbtnx sort", "정리"); sb.onclick = () => sortHand(p); sb.disabled = AUTO_SORT || !(open && P.hand.length > 1 && !DEALING && !declList().length);
         const tg = h("div", "mytag"); if (riShown(P, p)) tg.append(h("span", "badge rb", "리치")); furi.forEach((x) => tg.append(x));
         hr.append(corner); hr.prepend(tg); dock.append(sb, hr);
       }
@@ -858,6 +861,17 @@ function slideFrom(els, x0) {
       { duration: ms, delay: i * 14 * SPEED, easing: "ease-in-out", fill: "backwards" }).finished.catch(() => {});
   })), ms * 2 + 400);
 }
+// '항상 정리' 로 순서가 바뀔 때: 다시 그리기 전의 자리를 적어 두었다가, 그린 뒤 새 자리로 미끄러지게
+const handXs = () => [...document.querySelectorAll(".dock .hand .tile")].filter((e) => !e.classList.contains("hidden-until")).map((e) => ({ t: e.dataset.t, x: e.getBoundingClientRect().left }));
+function slideHand(old) {
+  const els = [...document.querySelectorAll(".dock .hand > .tile")];
+  return slideFrom(els, els.map((e) => { let b = -1, d = 1e9; const x = e.getBoundingClientRect().left; old.forEach((o, i) => { if (o.t === e.dataset.t && Math.abs(o.x - x) < d) { d = Math.abs(o.x - x); b = i; } }); return b < 0 ? NaN : old.splice(b, 1)[0].x; }));
+}
+function setAutoSort(v) {
+  AUTO_SORT = v; try { localStorage.setItem("mj-phone-autosort", v ? "1" : "0"); } catch (e) {}
+  if (!G || DEALING || HAND_DRAG_SYNC || !document.querySelector(".dock .hand")) return;
+  const old = handXs(); render(BUSY ? { noBar: true } : {}); if (TASK_SYNC) TASK_SYNC(); if (v) slideHand(old);
+}
 // 정리 버튼: 내 손패만 다시 놓으므로 AI 가 생각하는 중이든 내가 패를 뽑기 전이든 언제나 된다.
 // 순서를 먼저 바꿔 그린 뒤 움직임을 입힌다 (움직이는 사이에 눌러도 새 순서의 패가 눌리게)
 async function sortHand(p) {
@@ -878,7 +892,7 @@ async function sortHand(p) {
   SFX.tile();
 }
 
-// 리치 연출: 선언한 사람 쪽에서 띠가 들어와 얼굴·이름과 함께 '리치' 를 크게 보여 주고 지나간다 (소리와 같은 순간).
+// 리치 연출 (통과된 뒤): 선언한 사람 쪽에서 띠가 들어와 얼굴·이름과 함께 '리치' 를 크게 보여 주고 지나간다 (소리와 같은 순간).
 // 글자를 다 읽을 만큼 지나면 돌려주고, 나가는 움직임은 뒤에서 마저 한다
 function riichiFx(p) {
   document.querySelectorAll(".rifx").forEach((e) => e.remove());
@@ -892,8 +906,25 @@ function riichiFx(p) {
 // 연출이 지나간 뒤부터 계속: 카드와 가운데 점수 창이 붉게 빛난다 (다시 그리지 않고 바로 붙인다)
 function markRiichi(p) {
   const c = document.getElementById("bx-" + p), bot = c && c.querySelector(".pb"); document.getElementById("sd-" + p)?.classList.add("ri");
+  c?.querySelector(".badge.dec")?.remove();
   if (bot && !c.classList.contains("ri")) { c.classList.add("ri", "pop"); bot.append(h("span", "badge", "리치")); }
   const tg = p === viewSeat() && document.querySelector(".mytag"); if (tg && !tg.querySelector(".badge.rb")) { const b = h("span", "badge rb", "리치"); tg.prepend(b); }
+}
+// 역만 연출: 손패(와 뒷도라)를 다 본 뒤, 점수를 주고받기 전에. 누르면 바로 넘어간다
+function yakumanFx(w) {
+  const kz = isKazoe(w), ys = (w.yaku || []).filter(([, hn]) => hn >= 13), k = kz ? 1 : Math.max(1, Math.round(ys.reduce((a, [, hn]) => a + hn, 0) / 13));
+  const [face, name] = faceOf(G.players[w.player].name), ms = Math.max(2200, 3800 * SPEED);
+  const fx = h("div", "ymfx" + (w.player === viewSeat() ? " me" : "")), box = h("div", "ymb");
+  fx.append(h("div", "rays"), h("div", "ring"));
+  for (let i = 0; i < 26; i++) { const s = h("i", "sp"), a = Math.random() * 6.283, d = 150 + Math.random() * 330; s.style.cssText = `--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d * 0.6}px;animation-delay:${0.3 + Math.random() * 0.9}s;width:${5 + Math.random() * 9}px`; fx.append(s); }
+  box.append(h("div", "who", `${face} ${name}`), h("b", null, kz ? "헤아림 역만" : ({ 1: "역만", 2: "더블 역만", 3: "트리플 역만" }[k] || `${k}배 역만`)), h("div", "nm", kz ? `${w.han}판` : ys.map(([y]) => y).join(" · ")));
+  const hand = h("div", "hd"); (w.hand || []).forEach((t) => hand.append(tileEl(t, "sm"))); const wt = w.win_tile && tileEl(w.win_tile, "sm"); if (wt) { wt.classList.add("wt"); hand.append(wt); }
+  (w.melds || []).forEach((m) => hand.append(meldEl(m, "sm", { label: false })));
+  box.append(hand); fx.append(box); fx.style.setProperty("--ms", ms + "ms"); document.body.append(fx); SFX.yakuman();
+  return new Promise((resolve) => {
+    let t = null; const end = () => { clearTimeout(t); if (!fx.isConnected || fx.classList.contains("out")) return; fx.classList.add("out"); setTimeout(() => { fx.remove(); resolve(); }, 260); };
+    t = setTimeout(end, ms); setTimeout(() => (fx.onclick = end), 500);        // 직전에 누르던 손가락에 넘어가지 않게 잠깐 뒤부터
+  });
 }
 async function animEvent(ev, idx, W) {
   const p = ev.p;
@@ -909,9 +940,6 @@ async function animEvent(ev, idx, W) {
   } else if (ev.t === "discard") {
     const i = G.events.slice(0, idx + 1).filter((e) => e.t === "discard" && e.p === p).length - 1;
     const id = `rv-${p}-${i}`, dst = document.getElementById(id);
-    const mineRi = ev.riichi && p === viewSeat();
-    if (ev.riichi) SFX.riichi();                 // 리치 선언: 소리와 띠 → 패가 옆으로 놓인다 (내가 끌어다 놓은 패는 먼저 놓고 띠)
-    if (ev.riichi && !mineRi) await riichiFx(p);
     const srcEl = document.getElementById("hd-" + p);
     const from = p === viewSeat() && CLICK_FROM ? CLICK_FROM : srcEl ? rectC(srcEl) : null;
     CLICK_FROM = null;
@@ -919,9 +947,9 @@ async function animEvent(ev, idx, W) {
     await flyTiles([ev.tile], from, rectC(dst), 280, { src: p === viewSeat() ? null : srcEl, dst, mine: p === viewSeat(), seat: posOf(p) });
     SFX.tile();
     show(id);
-    if (mineRi) await riichiFx(p);
   } else if (ev.t === "riichi") {
     const id = "rst-" + p, dst = document.getElementById(id), src = boxOf(p);
+    SFX.riichi(); await riichiFx(p);                // 선언패에 론이 없어 리치가 통과된 순간: 소리와 띠 → 1,000점봉
     await ensure1000(p);
     moveStick(p, 1000, -1);                         // 상자에서 나가는 순간 개수와 점수가 준다
     moveStick(poolIdx(), 1000, 1);
@@ -1108,6 +1136,7 @@ async function animResult() {
     const iFlip = manual() && r.wins.some((w) => w.player === me) && G.players[me].riichi;
     await uraPanel(iFlip);
   }
+  if (r.type === "win") for (const w of r.wins) if (isYakuman(w) || isKazoe(w)) await yakumanFx(w);
   const flows = flowsOf(r);
   const mine = manual() ? flows.filter((f) => f[0] === me) : [];
   POOL_LEFT = r.type === "win" ? flows.filter((f) => f[0] === "pool").reduce((a, f) => a + f[2], 0) / 1000 : null;
@@ -1211,7 +1240,7 @@ function handDrag(ev, el, p, id, t, idx) {
     place(e.clientX, e.clientY);
     if (lost) return;
     if (zone) { const on = onTable(e); zone.classList.toggle("over", on); g.classList.toggle("go", on); }
-    const noInsert = idx < 0 && G.players[p].riichi;        // 리치 후 쯔모패는 손에 넣을 수 없다
+    const noInsert = AUTO_SORT || idx < 0 && G.players[p].riichi;        // 리치 후 쯔모패는 손에 넣을 수 없다
     if (!noInsert && handBox && inside(handBox, e.clientX, e.clientY, 24) && !onTable(e)) showSlot(e.clientX);
     else hideSlot();
   };
@@ -1345,6 +1374,7 @@ async function manualDraw(ev, idx, W) {
 }
 
 async function manualRiichi(p) {
+  SFX.riichi(); await riichiFx(p);                  // 내 리치가 통과된 순간
   await ensure1000(p);
   TRAY = "pay"; render({ noBar: true });
   const tk = document.getElementById("tk-1000"), spot = document.getElementById("rs-" + p);
@@ -1574,7 +1604,9 @@ async function apply(ng, first) {
     const scoresBefore = SCORE ? [...SCORE] : G.players.map((p) => p.score);
     // 리치봉 점수는 애니메이션 때 빠지게: 화면 점수는 이전 값에서 시작
     SCORE = scoresBefore;
+    const xs = AUTO_SORT && !newKyoku ? handXs() : null;
     render({ noBar: true });
+    if (xs) slideHand(xs);
     for (let k = 0; k < fresh.length; k++) {
       const e = fresh[k];
       if (e.t === "result") continue;
@@ -1698,6 +1730,7 @@ window.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" &&
   if (D25 && !T3D.available()) D25 = false;            // 3D(WebGL2)를 못 쓰는 브라우저면 평면으로
   $("#d25").checked = D25;
   $("#d25").onchange = () => { D25 = $("#d25").checked; if (D25 && !T3D.available()) { D25 = $("#d25").checked = false; toast("이 브라우저에서는 3D(WebGL2)를 쓸 수 없어 평면으로 보여 줍니다"); return; } try { localStorage.setItem("mahjong-ai-table-25d", D25 ? "1" : "0"); } catch (e) {} if (G) render(BUSY ? { noBar: true } : {}); };
+  $("#autoSort").checked = AUTO_SORT; $("#autoSort").onchange = () => setAutoSort($("#autoSort").checked);
   $("#autoWin").onchange = () => { saveRoundToggle("autoWin"); schedule(); };
   $("#noCall").onchange = () => { saveRoundToggle("noCall"); if (G && !BUSY) render(); schedule(); };
   try { $("#manual").checked = localStorage.getItem("mahjong-ai-table-manual") !== "0"; } catch (e) {}

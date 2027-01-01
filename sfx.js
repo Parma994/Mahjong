@@ -116,6 +116,14 @@ const SFX = (() => {
       });
       bell(t + 0.22, 3951, 0.4, 0.04);                       // 끝에 살짝 반짝
     },
+    // 역만: 낮은 징 '두웅' → 종소리가 차례로 올라가 화음으로 퍼진다
+    yakuman() {
+      if (!ok()) return; const t = ctx.currentTime;
+      body(t, 62, 1.1, 0.5); body(t, 93, 0.8, 0.25); noise(t, 0.5, 420, 0.7, 0.35, "lowpass", 0.01);
+      [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => bell(t + 0.32 + i * 0.1, f, 0.7, 0.13));
+      [1046.5, 1318.5, 1568, 2093].forEach((f) => bell(t + 0.95, f, 1.8, 0.09));
+      [2637, 3136, 3951].forEach((f, i) => bell(t + 1.15 + i * 0.09, f, 0.8, 0.035));
+    },
     get on() { return on; },
     set on(v) { on = !!v; try { localStorage.setItem("mahjong-ai-sfx", on ? "1" : "0"); } catch (e) {} if (on) ensure(); },
     get vol() { return vol; },

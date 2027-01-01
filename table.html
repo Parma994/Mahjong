@@ -390,6 +390,18 @@ body:has(.tray) .mytag { visibility: hidden; }
 @keyframes riglow { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,74,90,.6), 0 0 8px rgba(255,74,90,.4); } 50% { box-shadow: 0 0 0 2px #ff4a5a, 0 0 20px rgba(255,74,90,.95); } }
 .mytag .badge.rb { font-size: 15px; padding: 3px 12px; } .tside.ri .tscore .lcd { box-shadow: 0 0 0 2px #ff4a5a, 0 0 14px 2px rgba(255,74,90,.85); }
 
+.pcard .badge.dec { background: none; color: #ffb3a8; border: 1px solid #ff8d7d; padding: 0 5px; font-size: 11px; }
+
+/* 역만 */
+.ymfx { position: fixed; inset: 0; z-index: 36; overflow: hidden; display: grid; place-items: center; background: radial-gradient(ellipse at center, #5a2c00 0, #1a0b00 55%, #050200 100%); animation: ymin .35s ease-out both; transition: opacity .25s; } .ymfx:not(.me) { background: radial-gradient(ellipse at center, #5c0714 0, #1c0206 55%, #050001 100%); } .ymfx.out { opacity: 0; } @keyframes ymin { from { opacity: 0; } }
+.ymfx .rays { position: absolute; left: 50%; top: 50%; width: 1400px; height: 1400px; margin: -700px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,206,92,.30) 0 7deg, rgba(255,206,92,0) 7deg 18deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 62%); mask: radial-gradient(circle, #000 8%, transparent 62%); animation: ymspin 26s linear infinite, ymgrow .9s .25s cubic-bezier(.1,.8,.2,1) both; } @keyframes ymspin { to { rotate: 360deg; } } @keyframes ymgrow { from { transform: scale(.1); opacity: 0; } }
+.ymfx .ring { position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px; border-radius: 50%; border: 6px solid #ffe08a; animation: ymring 1s .3s ease-out both; } @keyframes ymring { from { transform: scale(.2); opacity: 1; } to { transform: scale(6); opacity: 0; } }
+.ymfx .sp { position: absolute; left: 50%; top: 50%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#fffbe0, #ffc73a 60%, transparent 72%); opacity: 0; animation: ymsp 1.7s ease-out infinite; } @keyframes ymsp { 0% { transform: none; opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(.3); opacity: 0; } }
+.ymb { position: relative; text-align: center; color: #fff; } .ymb .who { font-size: 24px; font-weight: 800; text-shadow: 0 2px 6px #000; animation: ymup .5s .25s both; } .ymb > b { display: block; font-size: 104px; line-height: 1.15; font-weight: 900; letter-spacing: 8px; margin-right: -8px; white-space: nowrap; background: linear-gradient(#fffdf0 20%, #ffd75e 50%, #d98a00 78%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(80,30,0,.9)) drop-shadow(0 0 22px rgba(255,200,70,.65)); animation: ymslam .6s .32s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes ymslam { from { transform: scale(3.2); opacity: 0; } } @keyframes ymup { from { transform: translateY(14px); opacity: 0; } } .ymb .nm { font-size: 30px; font-weight: 800; color: #ffe7a6; text-shadow: 0 2px 6px #000; animation: ymup .5s .85s both; }
+.ymb .hd { --ts: 1.1; display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin-top: 14px; animation: ymup .5s 1.1s both; } .ymb .hd .wt { margin-left: 8px; box-shadow: 0 0 0 2.5px #ffd76a, 0 0 14px #ffd76a; } .ymb .hd .meld { margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .ymfx .rays, .ymfx .ring, .ymfx .sp { animation: none; } .ymfx .ring, .ymfx .sp { display: none; } }
+
 /* 뒷도라: 내 앞으로 가져와서 깐다 */
 .urap { position: fixed; z-index: 18; left: 50%; bottom: calc(var(--dock) + 10px); transform: translateX(-50%); padding: 10px 16px 14px; border-radius: 18px; background: rgba(10,18,14,.93); border: 1.5px solid rgba(255,215,106,.55); box-shadow: 0 12px 40px rgba(0,0,0,.6); transition: opacity .2s; } .urap.out { opacity: 0; pointer-events: none; }
 .urap .ut { color: #fff; font-size: 15px; text-align: center; margin-bottom: 8px; white-space: nowrap; } .urap .ut b { color: #ffd76a; }
@@ -405,6 +417,7 @@ body:has(.tray) .mytag { visibility: hidden; }
 .quick input, .ctl .big input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .quick b { font-size: 15px; } .quick label:has(input:checked) { background: #1f8a5c; border-color: #8df0be; color: #fff; } .quick label:has(#noCall:checked) { background: #b5452f; border-color: #ffb3a3; }
 
+.quick.left { right: auto; left: var(--L); } .quick.left label { width: 66px; font-size: 13px; text-align: center; }
 .taskhint { position: fixed; left: 50%; bottom: auto; top: calc(var(--st, 0px) + 5px); font-size: 15px; padding: 8px 16px; border-radius: 12px; background: rgba(10,14,12,.9); z-index: 17; }
 .face.ura.pick::after { content: ""; position: absolute; inset: -22px -12px; visibility: visible; }
 .toast { z-index: 60; font-size: 15px; }
@@ -431,6 +444,7 @@ body:has(.tray) .mytag { visibility: hidden; }
   <label><input type="checkbox" id="noCall"><b>🚫</b>후로<br>안 함</label>
   <label><input type="checkbox" id="autoWin"><b>⚡</b>자동<br>화료</label>
 </div>
+<div class="quick left"><label><input type="checkbox" id="autoSort">항상<br>정리</label></div>
 <div class="sheet" id="sheet"><div class="side-panel">
   <div class="nav">
     <button class="wide primary" id="closeSheet">대국으로 돌아가기</button><button class="wide" id="updBtn" style="display:none">✨ 새 버전 적용 (대국은 그대로)</button>
