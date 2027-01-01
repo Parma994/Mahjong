@@ -467,6 +467,7 @@ function render(opts = {}) {
   else if (res && REVEAL_RESULT === true) showOver(resultOverlay());
   renderSide();
   fitBoard();
+  placeWaits();
   if (D25) T3D.attach(tb);
   if (HINT && !document.querySelector(".taskhint")) setHint(HINT);
   if (TASK_SYNC) TASK_SYNC();
@@ -611,14 +612,15 @@ function resultOverlay() {
   } else {
     o.append(h("h3", null, r.type === "draw" ? "유국" : `유국 (${r.reason})`));
     if (r.type === "draw") {
-      const tp = h("div");
-      declList().forEach((d, j) => {
-        if (j) tp.append(" · ");
-        tp.append(G.players[d.p].name + " ", h("b", d.tenpai ? "pos" : "", d.tenpai ? "텐파이" : d.folded ? "노텐 선언" : "노텐"));
+      const box = h("div", "tps");
+      declList().forEach((d) => {
+        const tp = h("div", "tprow"); box.append(tp);
+        tp.append(h("span", "tn", G.players[d.p].name), h("b", d.tenpai ? "pos" : "", d.tenpai ? "텐파이" : d.folded ? "노텐 선언" : "노텐"));
+        if (d.tenpai && (d.waits || []).length) { const w = h("span", "tw"); d.waits.forEach((t) => w.append(tileEl(t, "sm"))); tp.append(w); }
         const fk = d.tenpai && (r.furiten || {})[String(d.p)];
         if (fk) { tp.append(" "); tp.append(furitenBadge(fk)); }
       });
-      o.append(tp);
+      o.append(box);
     }
   }
   const t = h("table");
@@ -1100,6 +1102,19 @@ function declList() {
     return G.players.map((_, k) => { const p = (G.dealer + k) % G.mode; return { p, tenpai: (r.tenpai_players || []).includes(p) }; });      // 예전 버전에서 끝난 국
   }
   return (G && G.declare) || [];
+}
+// 유국: 텐파이로 손패를 공개한 사람의 대기패를 그 사람 앞에 (선언한 순서대로 하나씩 나타난다)
+function placeWaits() {
+  document.querySelectorAll(".wtag").forEach((e) => e.remove());
+  if (!G || DEALING) return;
+  const tb = $("#tb").getBoundingClientRect(), z = boardZoom();
+  for (const d of declList().slice(0, DECL_N)) {
+    if (!d.tenpai || !(d.waits || []).length) continue;
+    const pos = posOf(d.p), [bx, by] = [[400, 668], [672, 400], [400, 128], [128, 400]][pos], [x, y] = D25 ? T3D.project(bx, by) : [bx, by];
+    const e = h("div", `wtag w${pos}`), ts = h("span", "wl");
+    if (d.waits.length > 7) ts.append(h("b", null, `${d.waits.length}면`)); else d.waits.forEach((t) => ts.append(tileEl(t, "sm")));
+    e.append(h("span", "wh", "대기"), ts); e.style.left = tb.left + x * z + "px"; e.style.top = tb.top + y * z + "px"; $("#hud").append(e);
+  }
 }
 async function animDeclares() {
   const L = declList(); if (DECL_N >= L.length) return;

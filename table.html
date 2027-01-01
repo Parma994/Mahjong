@@ -392,6 +392,11 @@ body:has(.tray) .mytag { visibility: hidden; }
 
 .pcard .badge.dec { background: none; color: #ffb3a8; border: 1px solid #ff8d7d; padding: 0 5px; font-size: 11px; }
 
+/* 유국: 대기패 */
+.wtag { position: fixed; z-index: 14; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 11px; background: rgba(10,18,14,.93); border: 1.5px solid #ffd76a; box-shadow: 0 4px 14px rgba(0,0,0,.5); pointer-events: none; } .wtag.w1, .wtag.w3 { flex-direction: column; gap: 3px; } .wtag.w1 { transform: translate(-85%, -50%); } .wtag.w3 { transform: translate(-15%, -50%); } .wtag.w0 { transform: translate(-50%, -75%); }
+.wtag .wh { color: #ffd76a; font-size: 12.5px; font-weight: 800; white-space: nowrap; } .wtag .wl { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; } .wtag.w1 .wl, .wtag.w3 .wl { max-width: 84px; } .wtag .wl b { color: #fff; font-size: 17px; }
+.tps { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .tprow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; min-height: 37px; font-size: 15px; } .tprow .tn { min-width: 78px; font-weight: 700; } .tprow .tw { display: inline-flex; flex-wrap: wrap; gap: 2px; } .cols2 .tprow .tile { --ts: 1; }
+
 /* 역만 */
 .ymfx { position: fixed; inset: 0; z-index: 36; overflow: hidden; display: grid; place-items: center; background: radial-gradient(ellipse at center, #5a2c00 0, #1a0b00 55%, #050200 100%); animation: ymin .35s ease-out both; transition: opacity .25s; } .ymfx:not(.me) { background: radial-gradient(ellipse at center, #5c0714 0, #1c0206 55%, #050001 100%); } .ymfx.out { opacity: 0; } @keyframes ymin { from { opacity: 0; } }
 .ymfx .rays { position: absolute; left: 50%; top: 50%; width: 1400px; height: 1400px; margin: -700px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,206,92,.30) 0 7deg, rgba(255,206,92,0) 7deg 18deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 62%); mask: radial-gradient(circle, #000 8%, transparent 62%); animation: ymspin 26s linear infinite, ymgrow .9s .25s cubic-bezier(.1,.8,.2,1) both; } @keyframes ymspin { to { rotate: 360deg; } } @keyframes ymgrow { from { transform: scale(.1); opacity: 0; } }
