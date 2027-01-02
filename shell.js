@@ -25,7 +25,11 @@
   // 손탁은 늘 가로로 보여 준다: 휴대폰을 세로로 들고 있거나 화면 회전이 잠겨 있으면 화면 자체를 90도 돌린다
   function fit() {
     const W = innerWidth, H = innerHeight, cs = getComputedStyle($("#probe")), px = (k) => parseFloat(cs[k]) || 0;
-    const top = px("paddingTop"), right = px("paddingRight"), bottom = px("paddingBottom"), left = px("paddingLeft");
+    const top = px("paddingTop"), right = px("paddingRight"), left = px("paddingLeft");
+    // iOS 26 의 홈 화면 앱은 세로일 때 화면 높이를 상태 막대만큼 짧게 알려 준다 (WebKit 버그 313800). 화면 아래 끝에는 아무것도 그릴 수 없는 띠가 남는다.
+    // 홈 막대는 그 띠 안에 있으므로 아래 여백은 따로 둘 필요가 없고, 띠는 지금 화면의 끝 색으로 칠해 이어져 보이게 한다
+    const gap = screen.height - H, short = H > W && top >= 20 && Math.abs(gap - top) <= 4, bottom = short ? Math.max(0, px("paddingBottom") - gap) : px("paddingBottom");
+    document.documentElement.style.background = document.body.style.background = !MJ.up ? "" : MJ.landscape ? "#14231c" : short ? "#fff" : "";
     const turn = MJ.landscape && H > W, s = page.style;
     s.width = (turn ? H : W) + "px"; s.height = (turn ? W : H) + "px"; s.transform = turn ? `translateX(${W}px) rotate(90deg)` : "none";
     MJ.turned = turn;

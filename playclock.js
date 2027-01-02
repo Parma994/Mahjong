@@ -36,7 +36,7 @@ const PlayClock = (() => {
     el.style.display = G && !blocked() ? "" : "none";
     if (!G) return;
     const p = !G.over && paused(G);
-    el.textContent = `${G.over ? "🏁" : p ? "⏸" : "⏱"} ${fmt(total())}`;
+    el.textContent = `${G.over ? "🏁" : p ? "⏸\uFE0E" : "⏱\uFE0E"} ${fmt(total())}`;
     el.classList.toggle("paused", !!p);
     el.title = (G.over ? "이 대국의 플레이 시간" : p ? WHY[p]
       : "플레이 시간 (상가가 버린 뒤 내가 패를 뽑기 전, 국과 국 사이 시간은 빼고 잽니다)") + " · 누르면 국별 시간을 고칠 수 있습니다";

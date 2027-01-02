@@ -306,7 +306,7 @@ body.setb { --back: #3d7fd8; --back-hi: #6fa8f0; --back-edge: #1f4f99; --back-lo
 /* ================= 휴대폰 화면 =================
    아래: 손패 줄(#dock — 정리 · 손패 · 쯔모 자리 · 내 부로 · 점봉) / 양옆: 상대 카드와 큰 단추 / 가운데: 탁 */
 html, body { min-width: 0; height: 100%; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-body { background: radial-gradient(ellipse at 50% 40%, #2c4a3d, #14231c 80%); --L: calc(var(--sl, 0px) + 6px); --R: calc(var(--sr, 0px) + 6px); }
+body { background: radial-gradient(ellipse 50% 95% at 50% 40%, #2c4a3d, #14231c); --L: calc(var(--sl, 0px) + 6px); --R: calc(var(--sr, 0px) + 6px); }
 main.tbl { display: block; position: fixed; left: var(--sl, 0px); right: var(--sr, 0px); top: 0; bottom: 0; height: auto; padding: 0; }
 .tbwrap { position: absolute; inset: 0; overflow: visible; }
 .tb { transform-origin: 50% 0; --ts: 1.08; }
@@ -326,18 +326,19 @@ main.tbl { display: block; position: fixed; left: var(--sl, 0px); right: var(--s
 .pcard .ps { font-size: 16.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffd9a8; } .pcard .ps.dpos { color: #7dff9a; } .pcard .ps.dneg { color: #ff8b95; }
 .pcard .pb { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; } .pcard .wd { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.14); } .pcard .wd.on { background: #f0a92e; color: #3a1d00; }
 .pcard .badge { font-size: 12px; } .pcard.act { border-color: #5fe08a; box-shadow: 0 0 0 1px #5fe08a, 0 0 14px rgba(95,224,138,.5); }
-.pcard.c1 { right: var(--R); top: calc(var(--st, 0px) + 108px); } .pcard.c2 { right: var(--R); top: calc(var(--st, 0px) + 6px); } .pcard.c3 { left: var(--L); top: calc(var(--st, 0px) + 128px); }
+.pcard.c1 { right: var(--R); top: calc(var(--st, 0px) + 108px); } .pcard.c2 { right: var(--R); top: calc(var(--st, 0px) + 6px); } .pcard.c3 { left: var(--L); top: calc(var(--st, 0px) + 108px); }
 body:has(.tray) .mytag { visibility: hidden; }
 .pcard.dropzone { outline: none; border-color: #ffd76a; box-shadow: 0 0 0 3px #ffd76a, 0 0 20px #ffd76a; animation: dragglow 1s ease-in-out infinite; } .pcard.dropzone.over { background: #6d5313; transform: scale(1.08); }
 
 /* 왼쪽 위: 메뉴 · 시계 · 도라 */
-.qtop { position: fixed; z-index: 14; left: var(--L); top: calc(var(--st, 0px) + 6px); width: 118px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; pointer-events: none; } .qtop > * { pointer-events: auto; }
+.qtop { position: fixed; z-index: 14; left: var(--L); top: calc(var(--st, 0px) + 6px); width: 104px; display: grid; grid-template-columns: 48px auto; justify-content: start; align-items: start; gap: 5px 7px; pointer-events: none; } .qtop > * { pointer-events: auto; }
 .qbtn { width: 48px; height: 46px; border-radius: 13px; border: 1.5px solid rgba(255,255,255,.16); background: rgba(12,20,16,.78); color: #fff; font-size: 21px; padding: 0; }
-.qtop .stat { display: flex; flex-direction: column; gap: 1px; } .qtop .playclock { font-size: 12px; padding: 2px 6px; } .qtop #info { font-size: 11.5px; color: rgba(255,255,255,.75); white-space: nowrap; }
-#dora { display: flex; flex-wrap: wrap; gap: 2px; width: 92px; align-items: center; pointer-events: none; } #dora > span { width: 100%; font-size: 11.5px; color: #ffd76a; font-weight: 700; line-height: 1.2; } #dora .tile { --ts: 1.02; } #dora.many { width: 98px; } #dora.many .tile { --ts: .7; }
+.qtop .stat { grid-row: 2; grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; } .qtop .playclock { font-size: 12px; line-height: 16px; padding: 1px 7px; white-space: nowrap; } .qtop #info { font-size: 11.5px; color: rgba(255,255,255,.75); white-space: nowrap; }
+/* 도라: 메뉴 단추 바로 오른쪽, 늘 한 줄. 늘어나면 탁의 빈 모서리 쪽으로 뻗는다 (아래의 상대 카드를 밀거나 덮지 않게) */
+#dora { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; gap: 2px; pointer-events: none; } #dora > span { font-size: 11px; color: #ffd76a; font-weight: 700; line-height: 12px; white-space: nowrap; text-shadow: 0 1px 2px #000; } #dora > div { display: flex; gap: 2px; } #dora .tile { --ts: .95; } #dora.many .tile { --ts: .78; }
 
 /* 손패 줄 */
-.dock { position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: var(--dock); pointer-events: none; background: linear-gradient(rgba(10,18,14,0), rgba(10,18,14,.72) 26%); }
+.dock { position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: var(--dock); pointer-events: none; background: linear-gradient(to left, #14231c, rgba(20,35,28,0) 46px), linear-gradient(rgba(10,18,14,0), rgba(10,18,14,.72) 26%); }
 .dock > * { pointer-events: auto; } .dock:not(:has(.thand)) { background: none; }
 .dock .thand { position: absolute; left: max(calc(var(--sl, 0px) + 72px), calc((100vw - 14 * (34px * var(--hts) + 1px) - 8px) / 2)); right: auto; bottom: var(--pad, 6px); display: flex; align-items: flex-end; gap: 0; }
 .dock .thand .hand { --ts: var(--hts); display: flex; gap: 1px; align-items: flex-end; min-height: calc(46px * var(--hts)); }

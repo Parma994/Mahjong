@@ -253,7 +253,8 @@ window.addEventListener("pointerdown", (e) => { if (!(e.target.closest && e.targ
 function updDora() {
   const box = $("#dora"); if (!box) return; box.innerHTML = ""; if (!G || !G.dora) return;
   const W = wallLayout(G), l = DEALING && !DEAL.diced ? [] : G.dora.filter((_, i) => !HIDE.has("ind-" + W.dead[W.R + i]));
-  box.classList.toggle("many", l.length > 3); if (l.length) box.append(h("span", null, "도라 표시")); l.forEach((t) => box.append(tileEl(t, "sm")));
+  box.classList.toggle("many", l.length > 3); if (!l.length) return;
+  const row = h("div"); l.forEach((t) => row.append(tileEl(t, "sm"))); box.append(h("span", null, "도라 표시"), row);
 }
 // 내 점봉 판을 연다/닫는다 (탁을 다시 그리지 않고)
 function setTray(mode) {
